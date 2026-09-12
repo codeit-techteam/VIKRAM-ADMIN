@@ -49,6 +49,7 @@ import {
 } from "@/features/customer-executive/types";
 import { useCustomerExecutiveStore } from "@/store/customer-executive-store";
 import { formatCurrency } from "@/utils/format-currency";
+import { formatPaymentMethodLabel } from "@/utils/payment-method-labels";
 import { notify } from "@/utils/notify";
 
 export function CeOrdersPage() {
@@ -350,7 +351,16 @@ export function CeOrdersPage() {
                       : order.hubName || order.hubCode || "—"}
                   </TableCell>
                   <TableCell>{order.managerName || "—"}</TableCell>
-                  <TableCell>{order.paymentMethod}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-col gap-0.5">
+                      <span>{formatPaymentMethodLabel(order.paymentMethod)}</span>
+                      {order.paymentStatus ? (
+                        <span className="text-xs text-muted-foreground">
+                          {order.paymentStatus.replaceAll("_", " ")}
+                        </span>
+                      ) : null}
+                    </div>
+                  </TableCell>
                   <TableCell>{formatCurrency(order.amount)}</TableCell>
                   <TableCell>
                     <CeStatusBadge

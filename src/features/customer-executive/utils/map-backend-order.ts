@@ -43,6 +43,16 @@ export interface BackendAdminOrder {
   updatedAt?: string;
   paymentMethod?: string;
   paymentStatus?: string;
+  paymentProvider?: string | null;
+  providerPaymentId?: string | null;
+  providerOrderId?: string | null;
+  paidAt?: string | null;
+  payments?: Array<{
+    provider?: string | null;
+    providerPaymentId?: string | null;
+    providerOrderId?: string | null;
+    capturedAt?: string | null;
+  }>;
   orderSource?: string | null;
   expectedDeliveryAt?: string | null;
   invoiceId?: string | null;
@@ -237,8 +247,9 @@ export function mapTrackingStep(status?: string): TrackingStep {
 function mapPaymentMethod(method?: string): PaymentMethod {
   const value = (method || "CASH").toUpperCase();
   if (value === "CASH") return "CASH";
+  if (value === "RAZORPAY" || value === "ONLINE") return "RAZORPAY";
   if (value === "UPI") return "UPI";
-  if (value === "BANK") return "BANK";
+  if (value === "BANK" || value === "MANUAL") return "BANK";
   if (value === "CREDIT") return "CREDIT";
   return "CASH";
 }
@@ -250,6 +261,9 @@ function mapPaymentStatus(status?: string): PaymentStatus | undefined {
   if (value === "COLLECTED") return "COLLECTED";
   if (value === "PARTIAL") return "PARTIAL";
   if (value === "EXPIRED") return "EXPIRED";
+  if (value === "FAILED") return "FAILED";
+  if (value === "CANCELLED") return "CANCELLED";
+  if (value === "AUTHORIZED") return "AUTHORIZED";
   if (value === "PENDING") return "PENDING";
   return "PENDING";
 }
@@ -345,6 +359,12 @@ export function mapBackendOrderToCeOrder(order: BackendAdminOrder): CeOrder {
     deliveryPriority: priority,
     paymentMethod: mapPaymentMethod(order.paymentMethod),
     paymentStatus: mapPaymentStatus(order.paymentStatus),
+    paymentProvider: order.paymentProvider ?? order.payments?.[0]?.provider ?? null,
+    providerPaymentId:
+      order.providerPaymentId ?? order.payments?.[0]?.providerPaymentId ?? null,
+    providerOrderId:
+      order.providerOrderId ?? order.payments?.[0]?.providerOrderId ?? null,
+    paidAt: order.paidAt ?? order.payments?.[0]?.capturedAt ?? null,
     trackingStep: mapTrackingStep(rawBackendStatus),
     driverId:
       order.assignedDriver?.id ||

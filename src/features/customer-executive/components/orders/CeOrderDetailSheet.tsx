@@ -199,6 +199,28 @@ export function CeOrderDetailSheet({
                 label="Payment Method"
                 value={formatPaymentMethodLabel(liveOrder.paymentMethod)}
               />
+              {liveOrder.paymentProvider ? (
+                <DetailField
+                  label="Payment Provider"
+                  value={liveOrder.paymentProvider}
+                />
+              ) : null}
+              {liveOrder.providerPaymentId ? (
+                <DetailField
+                  label="Payment ID"
+                  value={
+                    <span className="font-mono text-xs">
+                      {liveOrder.providerPaymentId}
+                    </span>
+                  }
+                />
+              ) : null}
+              {liveOrder.paidAt ? (
+                <DetailField
+                  label="Paid At"
+                  value={formatDate(liveOrder.paidAt)}
+                />
+              ) : null}
               <DetailField
                 label="Tracking"
                 value={

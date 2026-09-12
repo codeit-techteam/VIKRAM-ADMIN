@@ -4,7 +4,14 @@ export type OrderStatus =
   "ACTIVE" | "IN_TRANSIT" | "DELIVERED" | "CANCELLED" | "HUB_PROCESSING";
 
 export type PaymentStatus =
-  "PENDING" | "PAID" | "COLLECTED" | "PARTIAL" | "EXPIRED";
+  | "PENDING"
+  | "PAID"
+  | "COLLECTED"
+  | "PARTIAL"
+  | "EXPIRED"
+  | "FAILED"
+  | "CANCELLED"
+  | "AUTHORIZED";
 
 export type LinkStatus = "NOT_SENT" | "SENT" | "EXPIRED" | "OPENED";
 
@@ -19,7 +26,7 @@ export type CustomerType =
 
 export type DeliveryPriority = "STANDARD" | "EXPRESS" | "EMERGENCY";
 
-export type PaymentMethod = "UPI" | "CASH" | "BANK" | "CREDIT";
+export type PaymentMethod = "UPI" | "CASH" | "BANK" | "CREDIT" | "RAZORPAY" | "MANUAL";
 
 export type ActivityType =
   | "CUSTOMER_REGISTERED"
@@ -142,6 +149,10 @@ export interface CeOrder {
   deliveryPriority: DeliveryPriority;
   paymentMethod: PaymentMethod;
   paymentStatus?: PaymentStatus;
+  paymentProvider?: string | null;
+  providerPaymentId?: string | null;
+  providerOrderId?: string | null;
+  paidAt?: string | null;
   trackingStep: TrackingStep;
   driverId?: string;
   vehicleId?: string;

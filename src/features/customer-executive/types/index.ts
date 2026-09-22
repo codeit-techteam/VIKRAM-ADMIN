@@ -211,6 +211,12 @@ export interface CeOrder {
     scheduledEndAt?: string | null;
     customerRemark?: string | null;
   };
+  deliveryInstructions?: {
+    callOnArrival?: boolean;
+    leaveAtSecurity?: boolean;
+    heavyVehicleAccess?: boolean;
+    openAreaConfirmed?: boolean | null;
+  };
   customerRemark?: string | null;
   adminInternalNote?: string | null;
 }

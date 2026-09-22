@@ -177,6 +177,10 @@ export interface BackendAdminOrder {
   deliveryCustomerRemark?: string | null;
   adminInternalNote?: string | null;
   deliveryPreferenceType?: string;
+  deliveryCallOnArrival?: boolean;
+  deliveryLeaveAtSecurity?: boolean;
+  deliveryHeavyVehicleAccess?: boolean;
+  openAreaConfirmed?: boolean | null;
   deliveryPreference?: {
     type?: string;
     label?: string;
@@ -421,6 +425,15 @@ export function mapBackendOrderToCeOrder(order: BackendAdminOrder): CeOrder {
           customerRemark: order.deliveryPreference.customerRemark,
         }
       : undefined,
+    deliveryInstructions: {
+      callOnArrival: Boolean(order.deliveryCallOnArrival),
+      leaveAtSecurity: Boolean(order.deliveryLeaveAtSecurity),
+      heavyVehicleAccess: Boolean(order.deliveryHeavyVehicleAccess),
+      openAreaConfirmed:
+        order.openAreaConfirmed === undefined
+          ? null
+          : order.openAreaConfirmed,
+    },
     customerRemark:
       order.deliveryPreference?.customerRemark ??
       order.deliveryCustomerRemark ??

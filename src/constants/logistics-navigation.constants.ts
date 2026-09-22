@@ -28,6 +28,14 @@ export const LOGISTICS_NAV_GROUPS: NavChildGroup[] = [
         label: "Delivery Pricing",
         href: `${ROUTES.LOGISTICS}/delivery-pricing`,
       },
+      {
+        label: "Delivery Settings",
+        href: `${ROUTES.LOGISTICS}/delivery-settings`,
+      },
+      {
+        label: "Delivery Calendar",
+        href: `${ROUTES.LOGISTICS}/delivery-calendar`,
+      },
     ],
   },
   {

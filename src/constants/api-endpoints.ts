@@ -286,6 +286,10 @@ export const API_ENDPOINTS = {
     HISTORY: (id: string) => `/admin/delivery-pricing/${id}/history`,
     STATUS: (id: string) => `/admin/delivery-pricing/${id}/status`,
   },
+  DELIVERY_OPERATING: {
+    CONFIG: "/admin/delivery-operating-config",
+    SCHEDULE: "/admin/delivery-schedule",
+  },
   ADMIN_VEHICLES: {
     BASE: "/admin/vehicles",
     STATS: "/admin/vehicles/stats",

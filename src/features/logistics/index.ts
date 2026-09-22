@@ -7,3 +7,5 @@ export { ShipmentTrackingPage } from "./components/ShipmentTrackingPage";
 export { RouteDispatchPage } from "./components/RouteDispatchPage";
 export { MaintenancePage } from "./components/MaintenancePage";
 export { DeliveryPricingPage } from "./components/DeliveryPricingPage";
+export { DeliverySettingsPage } from "./components/DeliverySettingsPage";
+export { DeliveryCalendarPage } from "./components/DeliveryCalendarPage";

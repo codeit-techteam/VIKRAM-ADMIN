@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
   SheetContent,
@@ -332,6 +333,61 @@ export function CeOrderDetailSheet({
                 label="Admin Note"
                 value={liveOrder.adminInternalNote || "—"}
               />
+              {liveOrder.deliveryInstructions &&
+              (liveOrder.deliveryInstructions.callOnArrival ||
+                liveOrder.deliveryInstructions.leaveAtSecurity ||
+                liveOrder.deliveryInstructions.heavyVehicleAccess ||
+                liveOrder.deliveryInstructions.openAreaConfirmed != null) ? (
+                <div className="sm:col-span-2">
+                  <p className="mb-2 text-xs font-medium tracking-wide text-[#64748B] uppercase">
+                    Site Instructions
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {liveOrder.deliveryInstructions.callOnArrival ? (
+                      <Badge
+                        variant="secondary"
+                        className="bg-[#FFF4D1] text-[#B8860B]"
+                      >
+                        Call on arrival
+                      </Badge>
+                    ) : null}
+                    {liveOrder.deliveryInstructions.leaveAtSecurity ? (
+                      <Badge
+                        variant="secondary"
+                        className="bg-[#FFF4D1] text-[#B8860B]"
+                      >
+                        Leave at security
+                      </Badge>
+                    ) : null}
+                    {liveOrder.deliveryInstructions.heavyVehicleAccess ? (
+                      <Badge
+                        variant="secondary"
+                        className="bg-[#FFF4D1] text-[#B8860B]"
+                      >
+                        Heavy vehicle access
+                      </Badge>
+                    ) : null}
+                    {liveOrder.deliveryInstructions.openAreaConfirmed ===
+                    true ? (
+                      <Badge
+                        variant="secondary"
+                        className="bg-success/10 text-success"
+                      >
+                        Open area confirmed
+                      </Badge>
+                    ) : null}
+                    {liveOrder.deliveryInstructions.openAreaConfirmed ===
+                    false ? (
+                      <Badge
+                        variant="secondary"
+                        className="bg-gray-100 text-gray-600"
+                      >
+                        Open area not confirmed
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </Section>
 

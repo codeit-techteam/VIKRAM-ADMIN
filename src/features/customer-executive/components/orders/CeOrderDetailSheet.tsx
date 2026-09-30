@@ -216,10 +216,32 @@ export function CeOrderDetailSheet({
                   }
                 />
               ) : null}
+              {liveOrder.providerOrderId ? (
+                <DetailField
+                  label="Razorpay Order ID"
+                  value={
+                    <span className="font-mono text-xs">
+                      {liveOrder.providerOrderId}
+                    </span>
+                  }
+                />
+              ) : null}
+              {liveOrder.gatewayStatus ? (
+                <DetailField
+                  label="Gateway Status"
+                  value={liveOrder.gatewayStatus}
+                />
+              ) : null}
               {liveOrder.paidAt ? (
                 <DetailField
                   label="Paid At"
                   value={formatDate(liveOrder.paidAt)}
+                />
+              ) : null}
+              {liveOrder.paymentFailureReason ? (
+                <DetailField
+                  label="Failure Reason"
+                  value={liveOrder.paymentFailureReason}
                 />
               ) : null}
               <DetailField
@@ -302,7 +324,9 @@ export function CeOrderDetailSheet({
             <div className="grid gap-4 rounded-lg border border-gray-100 p-4 sm:grid-cols-2">
               <DetailField
                 label="Delivery Type"
-                value={liveOrder.deliveryPreference?.label ?? "As soon as possible"}
+                value={
+                  liveOrder.deliveryPreference?.label ?? "As soon as possible"
+                }
               />
               <DetailField
                 label="Date"
@@ -396,7 +420,8 @@ export function CeOrderDetailSheet({
               <DetailField
                 label="Assignment"
                 value={
-                  liveOrder.routing?.assignmentStatus === "UNASSIGNED" || !hubName
+                  liveOrder.routing?.assignmentStatus === "UNASSIGNED" ||
+                  !hubName
                     ? "Not Assigned"
                     : hubName
                 }
@@ -413,9 +438,7 @@ export function CeOrderDetailSheet({
               <DetailField
                 label="Nearest Hub"
                 value={
-                  liveOrder.routing?.snapshot?.nearestHubName ||
-                  hubName ||
-                  "—"
+                  liveOrder.routing?.snapshot?.nearestHubName || hubName || "—"
                 }
               />
               <DetailField
@@ -450,10 +473,7 @@ export function CeOrderDetailSheet({
             <Section title="Assigned Hub" icon={MapPin}>
               <div className="grid gap-4 rounded-lg border border-gray-100 p-4 sm:grid-cols-2">
                 <DetailField label="Hub" value={hubName} />
-                <DetailField
-                  label="Code"
-                  value={liveOrder.hubCode || "—"}
-                />
+                <DetailField label="Code" value={liveOrder.hubCode || "—"} />
                 <DetailField
                   label="Manager"
                   value={liveOrder.managerName || "—"}

@@ -52,6 +52,9 @@ export interface BackendAdminOrder {
     providerPaymentId?: string | null;
     providerOrderId?: string | null;
     capturedAt?: string | null;
+    status?: string | null;
+    failureCode?: string | null;
+    failureDescription?: string | null;
   }>;
   orderSource?: string | null;
   expectedDeliveryAt?: string | null;
@@ -363,12 +366,18 @@ export function mapBackendOrderToCeOrder(order: BackendAdminOrder): CeOrder {
     deliveryPriority: priority,
     paymentMethod: mapPaymentMethod(order.paymentMethod),
     paymentStatus: mapPaymentStatus(order.paymentStatus),
-    paymentProvider: order.paymentProvider ?? order.payments?.[0]?.provider ?? null,
+    paymentProvider:
+      order.paymentProvider ?? order.payments?.[0]?.provider ?? null,
     providerPaymentId:
       order.providerPaymentId ?? order.payments?.[0]?.providerPaymentId ?? null,
     providerOrderId:
       order.providerOrderId ?? order.payments?.[0]?.providerOrderId ?? null,
     paidAt: order.paidAt ?? order.payments?.[0]?.capturedAt ?? null,
+    gatewayStatus: order.payments?.[0]?.status ?? null,
+    paymentFailureReason:
+      order.payments?.[0]?.failureDescription ??
+      order.payments?.[0]?.failureCode ??
+      null,
     trackingStep: mapTrackingStep(rawBackendStatus),
     driverId:
       order.assignedDriver?.id ||
@@ -430,9 +439,7 @@ export function mapBackendOrderToCeOrder(order: BackendAdminOrder): CeOrder {
       leaveAtSecurity: Boolean(order.deliveryLeaveAtSecurity),
       heavyVehicleAccess: Boolean(order.deliveryHeavyVehicleAccess),
       openAreaConfirmed:
-        order.openAreaConfirmed === undefined
-          ? null
-          : order.openAreaConfirmed,
+        order.openAreaConfirmed === undefined ? null : order.openAreaConfirmed,
     },
     customerRemark:
       order.deliveryPreference?.customerRemark ??

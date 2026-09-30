@@ -26,7 +26,8 @@ export type CustomerType =
 
 export type DeliveryPriority = "STANDARD" | "EXPRESS" | "EMERGENCY";
 
-export type PaymentMethod = "UPI" | "CASH" | "BANK" | "CREDIT" | "RAZORPAY" | "MANUAL";
+export type PaymentMethod =
+  "UPI" | "CASH" | "BANK" | "CREDIT" | "RAZORPAY" | "MANUAL";
 
 export type ActivityType =
   | "CUSTOMER_REGISTERED"
@@ -153,6 +154,8 @@ export interface CeOrder {
   providerPaymentId?: string | null;
   providerOrderId?: string | null;
   paidAt?: string | null;
+  gatewayStatus?: string | null;
+  paymentFailureReason?: string | null;
   trackingStep: TrackingStep;
   driverId?: string;
   vehicleId?: string;

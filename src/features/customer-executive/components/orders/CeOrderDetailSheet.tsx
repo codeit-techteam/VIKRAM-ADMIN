@@ -275,6 +275,48 @@ export function CeOrderDetailSheet({
             </div>
           </Section>
 
+          <Section title="GST / Invoice" icon={Package}>
+            <div className="grid gap-4 rounded-lg border border-gray-100 p-4 sm:grid-cols-2">
+              <DetailField
+                label="GST Invoice"
+                value={liveOrder.gstInvoiceEnabled ? "Enabled" : "Disabled"}
+              />
+              <DetailField
+                label="Invoice Status"
+                value={
+                  liveOrder.invoiceStatus ??
+                  (liveOrder.invoiceNumber ? "GENERATED" : "—")
+                }
+              />
+              {liveOrder.gstin ? (
+                <DetailField
+                  label="GSTIN"
+                  value={
+                    <span className="font-mono text-xs">{liveOrder.gstin}</span>
+                  }
+                />
+              ) : null}
+              {liveOrder.gstLegalName ? (
+                <DetailField
+                  label="Legal Name"
+                  value={liveOrder.gstLegalName}
+                />
+              ) : null}
+              {liveOrder.gstVerificationStatus ? (
+                <DetailField
+                  label="Verification"
+                  value={liveOrder.gstVerificationStatus}
+                />
+              ) : null}
+              {liveOrder.invoiceNumber ? (
+                <DetailField
+                  label="Invoice Number"
+                  value={liveOrder.invoiceNumber}
+                />
+              ) : null}
+            </div>
+          </Section>
+
           <Section title="Line Items" icon={Package}>
             <div className="overflow-hidden rounded-lg border border-gray-100">
               <Table>

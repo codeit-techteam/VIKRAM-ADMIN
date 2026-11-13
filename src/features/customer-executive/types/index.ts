@@ -168,6 +168,11 @@ export interface CeOrder {
   vehicleNumber?: string;
   invoiceId?: string;
   invoiceNumber?: string;
+  invoiceStatus?: string | null;
+  gstInvoiceEnabled?: boolean;
+  gstin?: string | null;
+  gstLegalName?: string | null;
+  gstVerificationStatus?: string | null;
   lastUpdated?: string;
   expectedDelivery?: string;
   orderAgeHours?: number;

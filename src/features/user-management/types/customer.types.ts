@@ -183,6 +183,20 @@ export interface CustomerRecord {
   /** Admin customers API fields. */
   company?: string | null;
   gst?: string | null;
+  gstVerified?: boolean;
+  gstAccounts?: Array<{
+    id: string;
+    gstin: string;
+    legalName: string;
+    tradeName?: string | null;
+    businessType?: string | null;
+    registrationStatus?: string | null;
+    registeredAddress?: string | null;
+    state?: string | null;
+    verificationStatus: string;
+    verifiedAt?: string | null;
+    isDefault: boolean;
+  }>;
   lastLogin?: string | null;
   walletBalance?: number;
 }

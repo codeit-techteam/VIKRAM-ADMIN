@@ -13,6 +13,8 @@ export interface AdminCustomerListItem {
   email: string | null;
   company: string | null;
   gst: string | null;
+  /** True only when a provider-verified GST account/profile flag is set. */
+  gstVerified?: boolean;
   customerType?: string | null;
   isVerified?: boolean;
   city?: string | null;
@@ -68,6 +70,22 @@ export interface AdminCustomerDetail {
     registeredAddress?: string | null;
     panNumber?: string | null;
   } | null;
+  /** Provider-verified GST accounts (read-only in admin). */
+  gstAccounts?: Array<{
+    id: string;
+    gstin: string;
+    legalName: string;
+    tradeName?: string | null;
+    businessType?: string | null;
+    registrationStatus?: string | null;
+    registeredAddress?: string | null;
+    state?: string | null;
+    stateCode?: string | null;
+    verificationStatus: string;
+    verifiedAt?: string | null;
+    isDefault: boolean;
+    isArchived: boolean;
+  }>;
   addresses: Array<{
     id: string;
     label?: string | null;

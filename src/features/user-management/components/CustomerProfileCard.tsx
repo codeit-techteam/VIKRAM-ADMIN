@@ -154,7 +154,67 @@ export function CustomerProfileCard({
             label="Customer Type"
             value={CUSTOMER_TYPE_LABELS[customer.customerType]}
           />
+          {customer.company ? (
+            <InfoRow
+              icon={Building2}
+              label="Company"
+              value={customer.company}
+            />
+          ) : null}
+          {customer.gst ? (
+            <InfoRow icon={Hash} label="Default GSTIN" value={customer.gst} />
+          ) : null}
         </div>
+
+        {(customer.gstAccounts?.length ?? 0) > 0 ? (
+          <div className="mt-6 space-y-3 border-t border-gray-100 pt-6">
+            <p className="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">
+              GST Accounts
+            </p>
+            {customer.gstAccounts!.map((account) => (
+              <div
+                key={account.id}
+                className="rounded-lg border border-gray-100 bg-gray-50/80 px-3 py-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-semibold text-[#1A1A1A]">
+                    {account.legalName}
+                  </p>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase",
+                      account.verificationStatus === "VERIFIED"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-amber-50 text-amber-700",
+                    )}
+                  >
+                    {account.verificationStatus}
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-xs text-[#64748B]">
+                  {account.gstin}
+                </p>
+                {account.state ? (
+                  <p className="mt-1 text-xs text-[#64748B]">{account.state}</p>
+                ) : null}
+                {account.registeredAddress ? (
+                  <p className="mt-1 text-xs text-[#64748B]">
+                    {account.registeredAddress}
+                  </p>
+                ) : null}
+                {account.isDefault ? (
+                  <p className="mt-2 text-[10px] font-semibold tracking-wide text-amber-700 uppercase">
+                    Default
+                  </p>
+                ) : null}
+              </div>
+            ))}
+            <p className="text-[11px] text-[#94A3B8]">
+              Verification status comes from Surepass. Admins cannot mark a
+              GSTIN as provider-verified manually.
+            </p>
+          </div>
+        ) : null}
 
         <div className="mt-6 space-y-4 border-t border-gray-100 pt-6">
           <p className="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">

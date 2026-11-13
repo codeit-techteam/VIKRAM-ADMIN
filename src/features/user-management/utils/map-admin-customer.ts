@@ -173,7 +173,7 @@ export function mapAdminCustomerToListItem(
     email: row.email ?? "",
     customerType: mapBusinessTypeToCustomerType(row.customerType),
     status,
-    kycStatus: row.gst ? "VERIFIED" : "PENDING",
+    kycStatus: row.gstVerified ? "VERIFIED" : "PENDING",
     registrationDate: row.createdAt,
     address: {
       primaryAddress: row.company ?? "",
@@ -223,8 +223,14 @@ export function mapAdminCustomerToDetail(
     gst: detail.profile?.gstNumber ?? null,
     customerType: detail.profile?.businessType ?? null,
     isVerified: detail.isVerified,
-    city: detail.addresses?.find((a) => a.isDefault)?.city ?? detail.addresses?.[0]?.city ?? null,
-    state: detail.addresses?.find((a) => a.isDefault)?.state ?? detail.addresses?.[0]?.state ?? null,
+    city:
+      detail.addresses?.find((a) => a.isDefault)?.city ??
+      detail.addresses?.[0]?.city ??
+      null,
+    state:
+      detail.addresses?.find((a) => a.isDefault)?.state ??
+      detail.addresses?.[0]?.state ??
+      null,
     status: detail.status,
     createdAt: detail.createdAt,
     lastLogin: detail.lastLogin,
@@ -259,6 +265,20 @@ export function mapAdminCustomerToDetail(
     address,
     company: detail.profile?.companyName ?? undefined,
     gst: detail.profile?.gstNumber ?? undefined,
+    gstVerified: detail.profile?.gstVerified ?? false,
+    gstAccounts: (detail.gstAccounts ?? []).map((account) => ({
+      id: account.id,
+      gstin: account.gstin,
+      legalName: account.legalName,
+      tradeName: account.tradeName,
+      businessType: account.businessType,
+      registrationStatus: account.registrationStatus,
+      registeredAddress: account.registeredAddress,
+      state: account.state,
+      verificationStatus: account.verificationStatus,
+      verifiedAt: account.verifiedAt,
+      isDefault: account.isDefault,
+    })),
     designation: detail.profile?.businessType ?? undefined,
     imageUrl: undefined,
     orders,

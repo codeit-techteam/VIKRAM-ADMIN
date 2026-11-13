@@ -60,6 +60,8 @@ export interface BackendAdminOrder {
   expectedDeliveryAt?: string | null;
   invoiceId?: string | null;
   invoiceNumber?: string | null;
+  invoiceStatus?: string | null;
+  invoice?: { status?: string | null } | null;
   orderAgeHours?: number | null;
   deliveryAddress?: {
     line1?: string;
@@ -84,8 +86,24 @@ export interface BackendAdminOrder {
     profile?: {
       gstNumber?: string;
       companyName?: string;
+      legalEntityName?: string;
     };
   } | null;
+  gstInvoiceEnabled?: boolean;
+  gstAccountId?: string | null;
+  gstBillingSnapshot?: {
+    gstin?: string;
+    legalName?: string;
+    tradeName?: string | null;
+    verificationStatus?: string;
+    state?: string | null;
+  } | null;
+  gst?: {
+    invoiceEnabled?: boolean;
+    gstin?: string | null;
+    legalName?: string | null;
+    verificationStatus?: string | null;
+  };
   customerId?: string;
   hub?: { id?: string; code?: string; name?: string } | null;
   hubId?: string;
@@ -397,6 +415,24 @@ export function mapBackendOrderToCeOrder(order: BackendAdminOrder): CeOrder {
       undefined,
     invoiceId: order.invoiceId ?? undefined,
     invoiceNumber: order.invoiceNumber ?? undefined,
+    invoiceStatus: order.invoiceStatus ?? order.invoice?.status ?? null,
+    gstInvoiceEnabled:
+      order.gst?.invoiceEnabled ?? order.gstInvoiceEnabled ?? false,
+    gstin:
+      order.gst?.gstin ??
+      order.gstBillingSnapshot?.gstin ??
+      order.customer?.profile?.gstNumber ??
+      null,
+    gstLegalName:
+      order.gst?.legalName ??
+      order.gstBillingSnapshot?.legalName ??
+      order.customer?.profile?.legalEntityName ??
+      order.customer?.profile?.companyName ??
+      null,
+    gstVerificationStatus:
+      order.gst?.verificationStatus ??
+      order.gstBillingSnapshot?.verificationStatus ??
+      null,
     lastUpdated: tracking?.lastUpdated ?? order.updatedAt,
     expectedDelivery:
       tracking?.expectedDelivery ?? order.expectedDeliveryAt ?? undefined,

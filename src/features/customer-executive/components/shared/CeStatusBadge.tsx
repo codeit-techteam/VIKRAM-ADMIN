@@ -41,6 +41,8 @@ const ceStatusBadgeVariants = cva(
         COLLECTED: "bg-green-100 text-green-700",
         PARTIAL: "bg-blue-100 text-blue-700",
         EXPIRED: "bg-gray-100 text-gray-600",
+        FAILED: "bg-red-100 text-red-700",
+        AUTHORIZED: "bg-emerald-100 text-emerald-700",
         NOT_SENT: "bg-red-50 text-red-600",
         SENT: "bg-blue-50 text-blue-600",
         OPENED: "bg-green-50 text-green-600",

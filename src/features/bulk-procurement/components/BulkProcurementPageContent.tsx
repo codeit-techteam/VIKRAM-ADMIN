@@ -7,6 +7,7 @@ import {
   Eye,
   IndianRupee,
   Loader2,
+  MessageCircle,
   MoreHorizontal,
   Phone,
   Search,
@@ -60,6 +61,7 @@ import {
   BULK_DELIVERY_LABELS,
   BULK_STATUS_OPTIONS,
   TERMINAL_BULK_STATUSES,
+  whatsappStatusLabel,
   type BulkProcurementDashboardStats,
   type BulkProcurementRequest,
 } from "@/features/bulk-procurement/types";
@@ -67,13 +69,7 @@ import { getApiErrorMessage } from "@/services/api";
 import { notify } from "@/utils/notify";
 
 type DrawerIntent =
-  | "view"
-  | "assign"
-  | "follow-up"
-  | "status"
-  | "quote"
-  | "convert"
-  | "cancel";
+  "view" | "assign" | "follow-up" | "status" | "quote" | "convert" | "cancel";
 
 function phoneHref(phone: string): string | null {
   const digits = phone.replace(/\D/g, "");
@@ -197,11 +193,20 @@ export function BulkProcurementPageContent() {
         breadcrumbs={breadcrumbs}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         <StatCard
-          label="Open"
+          label="Total"
+          value={stats?.total ?? 0}
+          subtext="All enquiries"
+          icon={ClipboardList}
+          iconContainerClassName="bg-slate-50"
+          iconClassName="text-slate-700"
+          isLoading={isLoading}
+        />
+        <StatCard
+          label="New / Unassigned"
           value={stats?.openRequests ?? 0}
-          subtext="New / unassigned"
+          subtext="Waiting for an executive"
           icon={ClipboardList}
           iconContainerClassName="bg-blue-50"
           iconClassName="text-blue-600"
@@ -232,6 +237,17 @@ export function BulkProcurementPageContent() {
           onClick={() => handleStatClick("inProgress")}
         />
         <StatCard
+          label="Quoted"
+          value={stats?.quoted ?? 0}
+          subtext="Quote prepared or sent"
+          icon={IndianRupee}
+          iconContainerClassName="bg-teal-50"
+          iconClassName="text-teal-700"
+          isLoading={isLoading}
+          isActive={activeStat === "quoted"}
+          onClick={() => handleStatClick("quoted")}
+        />
+        <StatCard
           label="Completed"
           value={stats?.completed ?? 0}
           subtext="Converted / done"
@@ -245,13 +261,35 @@ export function BulkProcurementPageContent() {
         <StatCard
           label="Cancelled"
           value={stats?.cancelled ?? 0}
-          subtext="Closed lost"
+          subtext="Closed"
           icon={XCircle}
           iconContainerClassName="bg-red-50"
           iconClassName="text-red-600"
           isLoading={isLoading}
           isActive={activeStat === "cancelled"}
           onClick={() => handleStatClick("cancelled")}
+        />
+        <StatCard
+          label="WhatsApp pending"
+          value={stats?.whatsappPending ?? 0}
+          subtext="Queued or retrying"
+          icon={MessageCircle}
+          iconContainerClassName="bg-amber-50"
+          iconClassName="text-amber-700"
+          isLoading={isLoading}
+          isActive={activeStat === "whatsappPending"}
+          onClick={() => handleStatClick("whatsappPending")}
+        />
+        <StatCard
+          label="WhatsApp failed"
+          value={stats?.whatsappFailed ?? 0}
+          subtext="Needs attention"
+          icon={MessageCircle}
+          iconContainerClassName="bg-red-50"
+          iconClassName="text-red-600"
+          isLoading={isLoading}
+          isActive={activeStat === "whatsappFailed"}
+          onClick={() => handleStatClick("whatsappFailed")}
         />
         <StatCard
           label="Pipeline"
@@ -308,6 +346,28 @@ export function BulkProcurementPageContent() {
               ))}
             </SelectContent>
           </Select>
+          <Select
+            value={`${filters.sortBy ?? "createdAt"}:${filters.sortOrder ?? "desc"}`}
+            onValueChange={(value) => {
+              if (!value) return;
+              const [sortBy, sortOrder] = value.split(":") as [
+                "createdAt" | "enquiryNumber" | "status",
+                "asc" | "desc",
+              ];
+              setFilters((prev) => ({ ...prev, sortBy, sortOrder }));
+              setCurrentPage(1);
+            }}
+          >
+            <SelectTrigger className="w-full sm:w-52">
+              <SelectValue placeholder="Sort" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="createdAt:desc">Newest first</SelectItem>
+              <SelectItem value="createdAt:asc">Oldest first</SelectItem>
+              <SelectItem value="enquiryNumber:desc">Enquiry ID</SelectItem>
+              <SelectItem value="status:asc">Status</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {loadError ? (
@@ -356,6 +416,9 @@ export function BulkProcurementPageContent() {
                   Assigned Executive
                 </TableHead>
                 <TableHead className="text-xs font-semibold text-[#64748B]">
+                  WhatsApp
+                </TableHead>
+                <TableHead className="text-xs font-semibold text-[#64748B]">
                   Created
                 </TableHead>
                 <TableHead className="text-right text-xs font-semibold text-[#64748B]">
@@ -367,7 +430,7 @@ export function BulkProcurementPageContent() {
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 11 }).map((__, j) => (
+                    {Array.from({ length: 12 }).map((__, j) => (
                       <TableCell key={j}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
@@ -376,7 +439,7 @@ export function BulkProcurementPageContent() {
                 ))
               ) : requests.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={11}>
+                  <TableCell colSpan={12}>
                     <EmptyState
                       title="No procurement requests"
                       description="Try adjusting your search or filters."
@@ -435,6 +498,9 @@ export function BulkProcurementPageContent() {
                         {request.assignedExecutiveName ?? (
                           <span className="text-amber-600">Unassigned</span>
                         )}
+                      </TableCell>
+                      <TableCell className="text-sm text-[#64748B]">
+                        {whatsappStatusLabel(request.whatsappStatus)}
                       </TableCell>
                       <TableCell className="text-sm text-[#64748B]">
                         {format(new Date(request.createdAt), "dd MMM yyyy")}

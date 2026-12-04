@@ -33,6 +33,13 @@ export const PERMISSIONS = {
   USERS_VIEW: "users:view",
   USERS_MANAGE: "users:manage",
   NOTIFICATIONS_VIEW: "notifications:view",
+  WHATSAPP_RECIPIENTS_VIEW: "whatsapp.recipients.view",
+  WHATSAPP_RECIPIENTS_CREATE: "whatsapp.recipients.create",
+  WHATSAPP_RECIPIENTS_UPDATE: "whatsapp.recipients.update",
+  WHATSAPP_RECIPIENTS_DELETE: "whatsapp.recipients.delete",
+  WHATSAPP_NOTIFICATIONS_TEST: "whatsapp.notifications.test",
+  WHATSAPP_NOTIFICATIONS_RETRY: "whatsapp.notifications.retry",
+  WHATSAPP_NOTIFICATIONS_RESEND: "whatsapp.notifications.resend",
   CUSTOMER_EXECUTIVE_VIEW: "customer_executive:view",
   CUSTOMER_EXECUTIVE_MANAGE: "customer_executive:manage",
   SUPPORT_VIEW: "support:view",
@@ -82,6 +89,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.SUPPORT_VIEW,
     PERMISSIONS.SUPPORT_MANAGE,
     PERMISSIONS.NOTIFICATIONS_VIEW,
+    PERMISSIONS.WHATSAPP_NOTIFICATIONS_RETRY,
   ],
 };
 

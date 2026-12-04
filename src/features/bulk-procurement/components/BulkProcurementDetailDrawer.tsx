@@ -42,6 +42,8 @@ import {
   convertBulkEnquiry,
   createBulkQuotation,
   getBulkProcurementById,
+  resendBulkNotification,
+  retryBulkNotification,
   updateBulkFollowUpStatus,
   updateBulkProcurementStatus,
   updateBulkQuotationStatus,
@@ -50,6 +52,8 @@ import {
   BULK_DELIVERY_LABELS,
   BULK_STATUS_OPTIONS,
   TERMINAL_BULK_STATUSES,
+  allowedBulkStatusTransitions,
+  whatsappStatusLabel,
   type BulkProcurementRequest,
   type BulkProcurementStatus,
 } from "@/features/bulk-procurement/types";
@@ -58,17 +62,13 @@ import {
   type AdminUserListItem,
 } from "@/services/admin-users";
 import { getApiErrorMessage } from "@/services/api";
+import { usePermissions } from "@/hooks/use-auth";
+import { PERMISSIONS } from "@/constants/permissions";
 import { formatCurrency } from "@/utils/format-currency";
 import { notify } from "@/utils/notify";
 
 export type BulkDrawerIntent =
-  | "view"
-  | "assign"
-  | "follow-up"
-  | "status"
-  | "quote"
-  | "convert"
-  | "cancel";
+  "view" | "assign" | "follow-up" | "status" | "quote" | "convert" | "cancel";
 
 interface BulkProcurementDetailDrawerProps {
   enquiryId: string | null;
@@ -408,10 +408,7 @@ export function BulkProcurementDetailDrawer({
     if (!request) return;
     setIsSaving(true);
     try {
-      await cancelBulkEnquiry(
-        request.id,
-        cancelRemarks.trim() || undefined,
-      );
+      await cancelBulkEnquiry(request.id, cancelRemarks.trim() || undefined);
       notify.success("Enquiry cancelled");
       setCancelRemarks("");
       await afterMutation();
@@ -524,6 +521,12 @@ export function BulkProcurementDetailDrawer({
                       {request.customerEmail || "—"}
                     </p>
                   </div>
+                  <div>
+                    <p className="text-xs text-[#64748B]">Customer type</p>
+                    <p className="font-medium text-[#1A1A1A]">
+                      {request.customerType || "—"}
+                    </p>
+                  </div>
                 </div>
               </Section>
 
@@ -581,25 +584,27 @@ export function BulkProcurementDetailDrawer({
               <Section title="Delivery" icon={ClipboardList}>
                 <div className="space-y-2 rounded-lg border border-gray-100 bg-[#F5F6F8] p-4 text-sm">
                   <p className="font-medium text-[#1A1A1A]">
-                    {request.projectLocation}
-                  </p>
-                  <p className="text-[#64748B]">
-                    {[request.city, request.state, request.pincode]
-                      .filter(Boolean)
-                      .join(", ") || "—"}
+                    {request.deliveryAddress || request.projectLocation}
                   </p>
                   <p className="text-[#64748B]">
                     Requested:{" "}
                     {request.deliveryRequirement
                       ? BULK_DELIVERY_LABELS[request.deliveryRequirement]
                       : request.deliveryDate
-                        ? format(
-                            new Date(request.deliveryDate),
-                            "dd MMM yyyy",
-                          )
+                        ? format(new Date(request.deliveryDate), "dd MMM yyyy")
                         : "—"}
                   </p>
+                  <p className="text-[#64748B]">
+                    Preferred contact: {request.preferredContact || "—"}
+                  </p>
                 </div>
+              </Section>
+
+              <Section title="WhatsApp notification" icon={MessageCircle}>
+                <WhatsAppNotificationPanel
+                  request={request}
+                  onRetried={afterMutation}
+                />
               </Section>
 
               {(request.remarks || request.additionalNotes) && (
@@ -642,7 +647,11 @@ export function BulkProcurementDetailDrawer({
                 ) : null}
               </Section>
 
-              <Section title="Update Status" icon={ClipboardList} id="bulk-status">
+              <Section
+                title="Update Status"
+                icon={ClipboardList}
+                id="bulk-status"
+              >
                 <div className="space-y-3">
                   <Select
                     value={statusValue}
@@ -656,7 +665,12 @@ export function BulkProcurementDetailDrawer({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {BULK_STATUS_OPTIONS.map((opt) => (
+                      {BULK_STATUS_OPTIONS.filter((opt) => {
+                        if (opt.value === request.status) return true;
+                        return allowedBulkStatusTransitions(
+                          request.status,
+                        ).includes(opt.value);
+                      }).map((opt) => (
                         <SelectItem key={opt.value} value={opt.value}>
                           {opt.label}
                         </SelectItem>
@@ -678,7 +692,11 @@ export function BulkProcurementDetailDrawer({
                 </div>
               </Section>
 
-              <Section title="Follow-ups" icon={ClipboardList} id="bulk-followups">
+              <Section
+                title="Follow-ups"
+                icon={ClipboardList}
+                id="bulk-followups"
+              >
                 <div className="space-y-3">
                   {!isTerminal ? (
                     <div className="space-y-2 rounded-lg border border-dashed border-gray-200 p-3">
@@ -794,7 +812,10 @@ export function BulkProcurementDetailDrawer({
                         >
                           <p className="text-[#1A1A1A]">{n.note}</p>
                           <p className="mt-1 text-xs text-gray-400">
-                            {format(new Date(n.createdAt), "dd MMM yyyy, HH:mm")}
+                            {format(
+                              new Date(n.createdAt),
+                              "dd MMM yyyy, HH:mm",
+                            )}
                             {n.createdByName ? ` · ${n.createdByName}` : ""}
                           </p>
                         </li>
@@ -978,7 +999,7 @@ export function BulkProcurementDetailDrawer({
 
                   {acceptedQuote && !isTerminal ? (
                     <Button
-                      className="bg-primary w-full hover:bg-primary/90"
+                      className="bg-primary hover:bg-primary/90 w-full"
                       disabled={isSaving}
                       onClick={() => void handleConvert()}
                     >
@@ -1009,10 +1030,7 @@ export function BulkProcurementDetailDrawer({
                             {event.description}
                           </p>
                           <p className="mt-1 text-xs text-gray-400">
-                            {format(
-                              new Date(event.date),
-                              "dd MMM yyyy, HH:mm",
-                            )}
+                            {format(new Date(event.date), "dd MMM yyyy, HH:mm")}
                             {event.actor ? ` · ${event.actor}` : ""}
                           </p>
                         </div>
@@ -1059,5 +1077,166 @@ export function BulkProcurementDetailDrawer({
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function WhatsAppNotificationPanel({
+  request,
+  onRetried,
+}: {
+  request: BulkProcurementRequest;
+  onRetried: () => Promise<void>;
+}) {
+  const { can } = usePermissions();
+  const canResend = can(PERMISSIONS.WHATSAPP_NOTIFICATIONS_RESEND);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [confirmResendId, setConfirmResendId] = useState<string | null>(null);
+  const rows = (request.notifications ?? []).filter(
+    (item) => item.channel === "WHATSAPP" || item.channel === "EMAIL",
+  );
+
+  const stamp = (value?: string | null) =>
+    value ? format(new Date(value), "dd MMM yyyy, hh:mm a") : "—";
+
+  const retry = async (notificationId: string) => {
+    setRetryingId(notificationId);
+    try {
+      await retryBulkNotification(request.id, notificationId);
+      notify.success("Notification queued for retry");
+      await onRetried();
+    } catch (error) {
+      notify.error("Retry failed", getApiErrorMessage(error));
+    } finally {
+      setRetryingId(null);
+    }
+  };
+
+  const resend = async (notificationId: string) => {
+    setRetryingId(notificationId);
+    try {
+      await resendBulkNotification(request.id, notificationId);
+      notify.success("Resend queued. This creates a new message.");
+      setConfirmResendId(null);
+      await onRetried();
+    } catch (error) {
+      notify.error("Resend failed", getApiErrorMessage(error));
+    } finally {
+      setRetryingId(null);
+    }
+  };
+
+  if (!rows.length) {
+    return (
+      <p className="text-sm text-[#64748B]">
+        No notification record yet. Acceptance by AiSensy is not delivery.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {rows.map((item) => (
+        <div
+          key={item.id}
+          className="space-y-2 rounded-lg border border-gray-100 bg-[#F5F6F8] p-4 text-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium text-[#1A1A1A]">
+              {item.channel === "EMAIL" ? "Email" : "WhatsApp"} ·{" "}
+              {whatsappStatusLabel(
+                item.failureCode === "CONFIG_INCOMPLETE"
+                  ? "CONFIG_INCOMPLETE"
+                  : item.status,
+              )}
+            </p>
+            <div className="flex gap-2">
+              {item.retryable ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={retryingId === item.id}
+                  onClick={() => void retry(item.id)}
+                >
+                  Retry
+                </Button>
+              ) : null}
+              {item.resendable && canResend && item.channel === "WHATSAPP" ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={retryingId === item.id}
+                  onClick={() => setConfirmResendId(item.id)}
+                >
+                  Resend
+                </Button>
+              ) : null}
+            </div>
+          </div>
+          <p className="text-[#64748B]">
+            Recipient: {item.recipientName || "Not recorded"}
+          </p>
+          <p className="text-[#64748B]">
+            Number: {item.recipient || item.recipientMasked}
+          </p>
+          {item.campaignName ? (
+            <p className="text-[#64748B]">Campaign: {item.campaignName}</p>
+          ) : null}
+          <p className="text-[#64748B]">
+            AiSensy message ID: {item.providerMessageId || "Not accepted yet"}
+          </p>
+          <p className="text-[#64748B]">Submitted: {stamp(item.acceptedAt)}</p>
+          <p className="text-[#64748B]">Delivered: {stamp(item.deliveredAt)}</p>
+          <p className="text-[#64748B]">Read: {stamp(item.readAt)}</p>
+          <p className="text-[#64748B]">
+            Last attempt: {stamp(item.lastAttemptAt)}
+          </p>
+          <p className="text-[#64748B]">Retry count: {item.attemptCount}</p>
+          <p className="text-[#64748B]">
+            Delivery:{" "}
+            {item.deliveryConfirmed
+              ? whatsappStatusLabel(item.status)
+              : "Not confirmed by provider"}
+          </p>
+          {item.failureReason ? (
+            <p className="text-red-700">{item.failureReason}</p>
+          ) : null}
+          {confirmResendId === item.id ? (
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-950">
+              <p>
+                This message was already accepted. Resending delivers it again
+                and is recorded in the audit history.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button
+                  size="sm"
+                  disabled={retryingId === item.id}
+                  onClick={() => void resend(item.id)}
+                >
+                  Confirm resend
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setConfirmResendId(null)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {item.attempts.length > 0 ? (
+            <ul className="space-y-1 text-xs text-[#64748B]">
+              {item.attempts.map((attempt) => (
+                <li key={attempt.id}>
+                  Attempt {attempt.attemptNumber}: {attempt.outcome}
+                  {attempt.createdAt ? ` · ${stamp(attempt.createdAt)}` : ""}
+                  {attempt.errorMessage ? ` — ${attempt.errorMessage}` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ))}
+    </div>
   );
 }

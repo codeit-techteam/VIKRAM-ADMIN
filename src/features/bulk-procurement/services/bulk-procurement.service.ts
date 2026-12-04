@@ -9,6 +9,8 @@ import type {
   BulkQuotation,
   BulkQuotationStatus,
   BulkTimelineEvent,
+  BulkNotificationAttempt,
+  BulkNotificationRecord,
 } from "@/features/bulk-procurement/types";
 import { customerExecutiveService } from "@/services/customerExecutive";
 import { formatCurrency } from "@/utils/format-currency";
@@ -37,14 +39,19 @@ export type BulkQuickFilter =
   | "open"
   | "assigned"
   | "inProgress"
+  | "quoted"
   | "completed"
   | "cancelled"
+  | "whatsappPending"
+  | "whatsappFailed"
   | "pipeline";
 
 export interface BulkProcurementFilters {
   search: string;
   status: BulkStatusFilter;
   quickFilter: BulkQuickFilter;
+  sortBy?: "createdAt" | "enquiryNumber" | "status";
+  sortOrder?: "asc" | "desc";
 }
 
 export const EMPTY_BULK_PROCUREMENT_FILTERS: BulkProcurementFilters = {
@@ -143,7 +150,8 @@ function mapFollowUps(raw: Record<string, unknown>): BulkFollowUp[] {
       followUpAt: asString(row.followUpAt),
       note: asString(row.note),
       status: asString(row.status, "PENDING") as BulkFollowUpStatus,
-      createdByName: row.createdByName != null ? asString(row.createdByName) : null,
+      createdByName:
+        row.createdByName != null ? asString(row.createdByName) : null,
       completedAt: row.completedAt != null ? asString(row.completedAt) : null,
       createdAt: asString(row.createdAt, new Date().toISOString()),
     };
@@ -156,7 +164,8 @@ function mapNotes(raw: Record<string, unknown>): BulkInternalNote[] {
     return {
       id: asString(row.id, `note-${index}`),
       note: asString(row.note),
-      createdByName: row.createdByName != null ? asString(row.createdByName) : null,
+      createdByName:
+        row.createdByName != null ? asString(row.createdByName) : null,
       createdAt: asString(row.createdAt, new Date().toISOString()),
     };
   });
@@ -223,9 +232,7 @@ function materialLabel(raw: Record<string, unknown>): string {
       .map((item) => asString(asRecord(item).name))
       .filter(Boolean);
     if (names.length) {
-      return names.length === 1
-        ? names[0]
-        : `Mixed Load (${names.join(", ")})`;
+      return names.length === 1 ? names[0] : `Mixed Load (${names.join(", ")})`;
     }
     if (isMixed) return "Mixed Load";
   }
@@ -269,14 +276,10 @@ export function mapBulkEnquiry(
   const customerPhone =
     asString(raw.customerPhoneSnapshot) || asString(customer.phone);
   const company =
-    asString(raw.companyName) ||
-    asString(profile.companyName) ||
-    "—";
+    asString(raw.companyName) || asString(profile.companyName) || "—";
 
   const assignedExecutiveName =
-    asString(executiveUser.fullName) ||
-    asString(raw.assignedExecutive) ||
-    null;
+    asString(executiveUser.fullName) || asString(raw.assignedExecutive) || null;
 
   return {
     id: asString(raw.id),
@@ -314,6 +317,14 @@ export function mapBulkEnquiry(
       raw.additionalNotes != null ? asString(raw.additionalNotes) : null,
     preferredContact:
       raw.preferredContact != null ? asString(raw.preferredContact) : null,
+    customerType:
+      raw.customerTypeSnapshot != null
+        ? asString(raw.customerTypeSnapshot)
+        : null,
+    addressLine: raw.addressLine != null ? asString(raw.addressLine) : null,
+    deliveryAddress: deliveryAddressLabel(raw),
+    whatsappStatus: asString(raw.whatsappStatus) || undefined,
+    notifications: mapNotifications(raw),
     convertedOrderId:
       raw.convertedOrderId != null ? asString(raw.convertedOrderId) : null,
     addressId: raw.addressId != null ? asString(raw.addressId) : null,
@@ -327,6 +338,81 @@ export function mapBulkEnquiry(
     internalNotes: mapNotes(raw),
     quotations: mapQuotations(raw),
   };
+}
+
+function deliveryAddressLabel(raw: Record<string, unknown>): string {
+  const address = asRecord(raw.address);
+  const parts = [
+    asString(raw.addressLine) || asString(address.line1),
+    asString(address.line2),
+    asString(address.landmark),
+    asString(raw.location),
+    asString(raw.city) || asString(address.city),
+    asString(raw.state) || asString(address.state),
+    asString(raw.pincode) || asString(address.pincode),
+  ].filter(Boolean);
+  const unique: string[] = [];
+  for (const part of parts) {
+    if (!unique.some((item) => item.toLowerCase() === part.toLowerCase())) {
+      unique.push(part);
+    }
+  }
+  return unique.join(", ");
+}
+
+function mapNotifications(
+  raw: Record<string, unknown>,
+): BulkNotificationRecord[] {
+  return asArray(raw.notifications).map((item, index) => {
+    const row = asRecord(item);
+    const attempts = asArray(row.attempts).map((attemptItem, attemptIndex) => {
+      const attempt = asRecord(attemptItem);
+      return {
+        id: asString(attempt.id, `attempt-${attemptIndex}`),
+        attemptNumber: asNumber(attempt.attemptNumber) ?? attemptIndex + 1,
+        outcome: asString(attempt.outcome),
+        httpStatus: asNumber(attempt.httpStatus),
+        providerMessageId:
+          attempt.providerMessageId != null
+            ? asString(attempt.providerMessageId)
+            : null,
+        errorCode:
+          attempt.errorCode != null ? asString(attempt.errorCode) : null,
+        errorMessage:
+          attempt.errorMessage != null ? asString(attempt.errorMessage) : null,
+        createdAt: asString(attempt.createdAt),
+      } satisfies BulkNotificationAttempt;
+    });
+    return {
+      id: asString(row.id, `notification-${index}`),
+      channel: asString(row.channel),
+      recipientMasked: asString(row.recipientMasked, "••••"),
+      recipient: row.recipient != null ? asString(row.recipient) : undefined,
+      campaignName:
+        row.campaignName != null ? asString(row.campaignName) : null,
+      templateName:
+        row.templateName != null ? asString(row.templateName) : null,
+      status: asString(row.status),
+      providerMessageId:
+        row.providerMessageId != null ? asString(row.providerMessageId) : null,
+      attemptCount: asNumber(row.attemptCount) ?? 0,
+      lastAttemptAt:
+        row.lastAttemptAt != null ? asString(row.lastAttemptAt) : null,
+      acceptedAt: row.acceptedAt != null ? asString(row.acceptedAt) : null,
+      deliveredAt: row.deliveredAt != null ? asString(row.deliveredAt) : null,
+      readAt: row.readAt != null ? asString(row.readAt) : null,
+      failureCode: row.failureCode != null ? asString(row.failureCode) : null,
+      failureReason:
+        row.failureReason != null ? asString(row.failureReason) : null,
+      permanentFailure: row.permanentFailure === true,
+      deliveryConfirmed: row.deliveryConfirmed === true,
+      retryable: row.retryable === true,
+      resendable: row.resendable === true,
+      recipientName:
+        row.recipientName != null ? asString(row.recipientName) : null,
+      attempts,
+    };
+  });
 }
 
 function statusForQuickFilter(
@@ -356,17 +442,31 @@ export async function getBulkProcurementRequests(
   const status =
     filters.quickFilter !== "all" &&
     filters.quickFilter !== "pipeline" &&
+    filters.quickFilter !== "quoted" &&
+    filters.quickFilter !== "whatsappPending" &&
+    filters.quickFilter !== "whatsappFailed" &&
     statusFromQuick
       ? statusFromQuick
       : filters.status !== "all"
         ? filters.status
         : undefined;
+  const whatsappStatus =
+    filters.quickFilter === "whatsappPending"
+      ? "pending"
+      : filters.quickFilter === "whatsappFailed"
+        ? "failed"
+        : undefined;
+  const statusGroup = filters.quickFilter === "quoted" ? "quoted" : undefined;
 
   const result = await customerExecutiveService.getBulkEnquiries({
     page: params.page,
     limit: params.limit,
     search: filters.search.trim() || undefined,
     status,
+    whatsappStatus,
+    statusGroup,
+    sortBy: filters.sortBy,
+    sortOrder: filters.sortOrder,
   });
 
   const data = result.data.map((row) => mapBulkEnquiry(row));
@@ -383,16 +483,19 @@ export async function getBulkProcurementStats(): Promise<BulkProcurementDashboar
   const quotedPipeline = asNumber(raw.quotedPipeline) ?? 0;
 
   return {
+    total: asNumber(raw.total) ?? 0,
     openRequests: asNumber(raw.openRequests) ?? 0,
     assigned: asNumber(raw.assigned) ?? 0,
     inProgress: asNumber(raw.inProgress) ?? 0,
+    quoted: asNumber(raw.quoted) ?? 0,
     completed: asNumber(raw.completed) ?? 0,
     cancelled: asNumber(raw.cancelled) ?? 0,
+    whatsappPending: asNumber(raw.whatsappPending) ?? 0,
+    whatsappFailed: asNumber(raw.whatsappFailed) ?? 0,
     estimatedPipeline,
     quotedPipeline,
     convertedValue: asNumber(raw.convertedValue) ?? 0,
-    awaitingQuoteCount:
-      asNumber(raw.awaitingQuoteCount) ?? undefined,
+    awaitingQuoteCount: asNumber(raw.awaitingQuoteCount) ?? undefined,
     pipelineDisplay: formatPipelineDisplay(quotedPipeline, estimatedPipeline),
   };
 }
@@ -498,4 +601,18 @@ export async function rejectBulkEnquiry(id: string, remarks?: string) {
 
 export async function cancelBulkEnquiry(id: string, remarks?: string) {
   return customerExecutiveService.cancelBulkEnquiry(id, remarks);
+}
+
+export async function retryBulkNotification(
+  id: string,
+  notificationId: string,
+) {
+  return customerExecutiveService.retryBulkNotification(id, notificationId);
+}
+
+export async function resendBulkNotification(
+  id: string,
+  notificationId: string,
+) {
+  return customerExecutiveService.resendBulkNotification(id, notificationId);
 }

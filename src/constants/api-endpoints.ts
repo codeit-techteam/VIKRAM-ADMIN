@@ -228,26 +228,25 @@ export const API_ENDPOINTS = {
     BULK: "/admin/customer-executive/bulk",
     BULK_STATS: "/admin/customer-executive/bulk/stats",
     BULK_BY_ID: (id: string) => `/admin/customer-executive/bulk/${id}`,
-    BULK_STATUS: (id: string) =>
-      `/admin/customer-executive/bulk/${id}/status`,
-    BULK_ASSIGN: (id: string) =>
-      `/admin/customer-executive/bulk/${id}/assign`,
+    BULK_STATUS: (id: string) => `/admin/customer-executive/bulk/${id}/status`,
+    BULK_ASSIGN: (id: string) => `/admin/customer-executive/bulk/${id}/assign`,
     BULK_FOLLOW_UPS: (id: string) =>
       `/admin/customer-executive/bulk/${id}/follow-ups`,
     BULK_FOLLOW_UP: (id: string, followUpId: string) =>
       `/admin/customer-executive/bulk/${id}/follow-ups/${followUpId}`,
-    BULK_NOTES: (id: string) =>
-      `/admin/customer-executive/bulk/${id}/notes`,
+    BULK_NOTES: (id: string) => `/admin/customer-executive/bulk/${id}/notes`,
     BULK_QUOTATIONS: (id: string) =>
       `/admin/customer-executive/bulk/${id}/quotations`,
     BULK_QUOTATION_STATUS: (id: string, quotationId: string) =>
       `/admin/customer-executive/bulk/${id}/quotations/${quotationId}/status`,
     BULK_CONVERT: (id: string) =>
       `/admin/customer-executive/bulk/${id}/convert`,
-    BULK_REJECT: (id: string) =>
-      `/admin/customer-executive/bulk/${id}/reject`,
-    BULK_CANCEL: (id: string) =>
-      `/admin/customer-executive/bulk/${id}/cancel`,
+    BULK_REJECT: (id: string) => `/admin/customer-executive/bulk/${id}/reject`,
+    BULK_CANCEL: (id: string) => `/admin/customer-executive/bulk/${id}/cancel`,
+    BULK_NOTIFICATION_RETRY: (id: string, notificationId: string) =>
+      `/admin/customer-executive/bulk/${id}/notifications/${notificationId}/retry`,
+    BULK_NOTIFICATION_RESEND: (id: string, notificationId: string) =>
+      `/admin/customer-executive/bulk/${id}/notifications/${notificationId}/resend`,
     EMERGENCY: "/admin/customer-executive/emergency",
     EMERGENCY_BY_ID: (id: string) =>
       `/admin/customer-executive/emergency/${id}`,
@@ -352,5 +351,16 @@ export const API_ENDPOINTS = {
     ADJUST: (customerId: string) => `/admin/loyalty/${customerId}/adjust`,
     REWARD: (customerId: string) => `/admin/loyalty/${customerId}/reward`,
     REDEEM: (customerId: string) => `/admin/loyalty/${customerId}/redeem`,
+  },
+  WHATSAPP_NOTIFICATIONS: {
+    CONFIGURATION: "/admin/whatsapp/bulk-procurement/configuration",
+    STATISTICS: "/admin/whatsapp/bulk-procurement/statistics",
+    RECIPIENTS: "/admin/whatsapp/bulk-procurement/recipients",
+    RECIPIENT: (id: string) =>
+      `/admin/whatsapp/bulk-procurement/recipients/${id}`,
+    RECIPIENT_STATUS: (id: string) =>
+      `/admin/whatsapp/bulk-procurement/recipients/${id}/status`,
+    RECIPIENT_TEST: (id: string) =>
+      `/admin/whatsapp/bulk-procurement/recipients/${id}/test`,
   },
 } as const;

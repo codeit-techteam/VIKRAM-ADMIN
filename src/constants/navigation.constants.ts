@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   LogOut,
   Network,
+  Settings,
   Smartphone,
   Truck,
   UserCog,
@@ -95,8 +96,14 @@ export const NAV_SECTIONS: NavSection[] = [
           {
             label: "Content Management",
             items: [
-              { label: "Promotional Banners", href: "/customer-app-cms/banners" },
-              { label: "Delivery Promotion", href: "/customer-app-cms/delivery-promotion" },
+              {
+                label: "Promotional Banners",
+                href: "/customer-app-cms/banners",
+              },
+              {
+                label: "Delivery Promotion",
+                href: "/customer-app-cms/delivery-promotion",
+              },
               { label: "Offer Management", href: "/customer-app-cms/offers" },
               { label: "Video Management", href: "/customer-app-cms/videos" },
               {
@@ -181,6 +188,28 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: UserCog,
         hasSubmenu: true,
         childGroups: CUSTOMER_EXECUTIVE_NAV_GROUPS,
+      },
+    ],
+  },
+  {
+    label: "SETTINGS",
+    items: [
+      {
+        label: "Settings",
+        href: "/system-settings",
+        icon: Settings,
+        hasSubmenu: true,
+        childGroups: [
+          {
+            label: "Notifications",
+            items: [
+              {
+                label: "WhatsApp Notifications",
+                href: "/system-settings/notifications/whatsapp",
+              },
+            ],
+          },
+        ],
       },
     ],
   },

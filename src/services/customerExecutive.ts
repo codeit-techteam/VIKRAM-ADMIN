@@ -1,9 +1,7 @@
 import { API_ENDPOINTS } from "@/constants/api-endpoints";
 import api from "@/services/api";
 import type { ApiResponse } from "@/types/api";
-import type {
-  SupportTicketReason,
-} from "@/features/customer-executive/utils/map-api";
+import type { SupportTicketReason } from "@/features/customer-executive/utils/map-api";
 
 export interface CeApiPaginationMeta {
   page: number;
@@ -150,7 +148,9 @@ export const customerExecutiveService = {
 
   getActivity: async (limit = 20): Promise<Record<string, unknown>[]> => {
     const { data } = await api.get<
-      ApiResponse<{ data: Record<string, unknown>[] } | Record<string, unknown>[]>
+      ApiResponse<
+        { data: Record<string, unknown>[] } | Record<string, unknown>[]
+      >
     >(API_ENDPOINTS.CUSTOMER_EXECUTIVE.ACTIVITY, { params: { limit } });
     const payload = unwrap(data);
     return Array.isArray(payload) ? payload : (payload.data ?? []);
@@ -354,9 +354,7 @@ export const customerExecutiveService = {
     return unwrap(data);
   },
 
-  searchTracking: async (
-    q: string,
-  ): Promise<Record<string, unknown>[]> => {
+  searchTracking: async (q: string): Promise<Record<string, unknown>[]> => {
     const { data } = await api.get<
       ApiResponse<{ data: Record<string, unknown>[] }>
     >(API_ENDPOINTS.CUSTOMER_EXECUTIVE.TRACKING_SEARCH, { params: { q } });
@@ -481,6 +479,10 @@ export const customerExecutiveService = {
     city?: string;
     dateFrom?: string;
     dateTo?: string;
+    whatsappStatus?: "pending" | "failed";
+    statusGroup?: "quoted";
+    sortBy?: "createdAt" | "enquiryNumber" | "status";
+    sortOrder?: "asc" | "desc";
   }): Promise<CePaginatedResult<Record<string, unknown>>> => {
     const { data } = await api.get<
       ApiResponse<CePaginatedResult<Record<string, unknown>>>
@@ -501,9 +503,7 @@ export const customerExecutiveService = {
     return unwrap(data);
   },
 
-  getBulkEnquiryById: async (
-    id: string,
-  ): Promise<Record<string, unknown>> => {
+  getBulkEnquiryById: async (id: string): Promise<Record<string, unknown>> => {
     const { data } = await api.get<ApiResponse<Record<string, unknown>>>(
       API_ENDPOINTS.CUSTOMER_EXECUTIVE.BULK_BY_ID(id),
     );
@@ -634,6 +634,33 @@ export const customerExecutiveService = {
     const { data } = await api.patch<ApiResponse<Record<string, unknown>>>(
       API_ENDPOINTS.CUSTOMER_EXECUTIVE.BULK_CANCEL(id),
       { remarks },
+    );
+    return unwrap(data);
+  },
+
+  retryBulkNotification: async (
+    id: string,
+    notificationId: string,
+  ): Promise<Record<string, unknown>> => {
+    const { data } = await api.post<ApiResponse<Record<string, unknown>>>(
+      API_ENDPOINTS.CUSTOMER_EXECUTIVE.BULK_NOTIFICATION_RETRY(
+        id,
+        notificationId,
+      ),
+    );
+    return unwrap(data);
+  },
+
+  resendBulkNotification: async (
+    id: string,
+    notificationId: string,
+  ): Promise<Record<string, unknown>> => {
+    const { data } = await api.post<ApiResponse<Record<string, unknown>>>(
+      API_ENDPOINTS.CUSTOMER_EXECUTIVE.BULK_NOTIFICATION_RESEND(
+        id,
+        notificationId,
+      ),
+      { confirm: true },
     );
     return unwrap(data);
   },

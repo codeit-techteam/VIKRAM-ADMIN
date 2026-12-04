@@ -8,9 +8,22 @@
 !.yarn/releases
 !.yarn/versions
 
-# environment variables
+# Environment — never commit secrets / local credentials
 .env
+.env.*
+!.env.example
+!.env.production
 .env*.local
+*.pem
+*.p12
+*.key
+credentials.json
+service-account*.json
+secrets/
+.secrets/
+*.local.md
+secrets.md
+.env.md
 
 # testing
 /coverage
@@ -24,17 +37,12 @@
 
 # misc
 .DS_Store
-*.pem
 
 # debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
-
-# env files
-.env
-.env*.local
 
 # vercel
 .vercel

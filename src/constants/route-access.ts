@@ -40,6 +40,7 @@ export const NAV_ITEM_PERMISSIONS: Record<string, Permission> = {
   "/finance-payments": PERMISSIONS.FINANCE_VIEW,
   "/user-management": PERMISSIONS.USERS_VIEW,
   "/customer-executive": PERMISSIONS.CUSTOMER_EXECUTIVE_VIEW,
+  "/system-settings": PERMISSIONS.SETTINGS_VIEW,
 };
 
 export function canAccessPath(

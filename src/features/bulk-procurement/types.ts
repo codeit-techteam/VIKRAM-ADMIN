@@ -25,12 +25,42 @@ export type BulkDeliveryRequirement =
 export type BulkFollowUpStatus = "PENDING" | "COMPLETED" | "MISSED";
 
 export type BulkQuotationStatus =
-  | "DRAFT"
-  | "SENT"
-  | "VIEWED"
-  | "ACCEPTED"
-  | "REJECTED"
-  | "EXPIRED";
+  "DRAFT" | "SENT" | "VIEWED" | "ACCEPTED" | "REJECTED" | "EXPIRED";
+
+export interface BulkNotificationAttempt {
+  id: string;
+  attemptNumber: number;
+  outcome: string;
+  httpStatus?: number | null;
+  providerMessageId?: string | null;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+export interface BulkNotificationRecord {
+  id: string;
+  channel: string;
+  recipientMasked: string;
+  recipient?: string;
+  campaignName?: string | null;
+  templateName?: string | null;
+  status: string;
+  providerMessageId?: string | null;
+  attemptCount: number;
+  lastAttemptAt?: string | null;
+  acceptedAt?: string | null;
+  deliveredAt?: string | null;
+  readAt?: string | null;
+  failureCode?: string | null;
+  failureReason?: string | null;
+  permanentFailure: boolean;
+  deliveryConfirmed: boolean;
+  retryable: boolean;
+  resendable?: boolean;
+  recipientName?: string | null;
+  attempts: BulkNotificationAttempt[];
+}
 
 export interface BulkTimelineEvent {
   id: string;
@@ -107,6 +137,11 @@ export interface BulkProcurementRequest {
   remarks?: string | null;
   additionalNotes?: string | null;
   preferredContact?: string | null;
+  customerType?: string | null;
+  addressLine?: string | null;
+  deliveryAddress?: string | null;
+  whatsappStatus?: string;
+  notifications?: BulkNotificationRecord[];
   convertedOrderId?: string | null;
   addressId?: string | null;
   city?: string | null;
@@ -121,11 +156,15 @@ export interface BulkProcurementRequest {
 }
 
 export interface BulkProcurementDashboardStats {
+  total: number;
   openRequests: number;
   assigned: number;
   inProgress: number;
+  quoted: number;
   completed: number;
   cancelled: number;
+  whatsappPending: number;
+  whatsappFailed: number;
   estimatedPipeline: number;
   quotedPipeline: number;
   convertedValue: number;
@@ -171,3 +210,88 @@ export const TERMINAL_BULK_STATUSES: BulkProcurementStatus[] = [
   "CANCELLED",
   "EXPIRED",
 ];
+
+const BULK_FORWARD: Record<BulkProcurementStatus, BulkProcurementStatus[]> = {
+  NEW: ["ASSIGNED", "CONTACTED", "IN_PROGRESS", "QUOTE_PREPARED", "QUOTED"],
+  ASSIGNED: [
+    "CONTACTED",
+    "IN_PROGRESS",
+    "QUOTE_PREPARED",
+    "QUOTE_SENT",
+    "QUOTED",
+  ],
+  CONTACTED: [
+    "ASSIGNED",
+    "IN_PROGRESS",
+    "QUOTE_PREPARED",
+    "QUOTE_SENT",
+    "QUOTED",
+  ],
+  IN_PROGRESS: [
+    "CONTACTED",
+    "QUOTE_PREPARED",
+    "QUOTE_SENT",
+    "QUOTED",
+    "NEGOTIATION",
+    "CONVERTED",
+  ],
+  QUOTE_PREPARED: ["IN_PROGRESS", "QUOTE_SENT", "QUOTED", "NEGOTIATION"],
+  QUOTE_SENT: ["QUOTED", "NEGOTIATION", "CONVERTED"],
+  QUOTED: ["QUOTE_SENT", "NEGOTIATION", "CONVERTED"],
+  NEGOTIATION: ["QUOTED", "CONVERTED"],
+  CONVERTED: ["ORDER_CREATED", "COMPLETED"],
+  ORDER_CREATED: ["COMPLETED"],
+  COMPLETED: [],
+  REJECTED: [],
+  CANCELLED: [],
+  EXPIRED: [],
+};
+
+const CLOSED_BULK_STATUSES = new Set<BulkProcurementStatus>([
+  "COMPLETED",
+  "REJECTED",
+  "CANCELLED",
+  "EXPIRED",
+]);
+
+export function allowedBulkStatusTransitions(
+  from: BulkProcurementStatus,
+): BulkProcurementStatus[] {
+  if (CLOSED_BULK_STATUSES.has(from)) return [];
+  const next = new Set<BulkProcurementStatus>(BULK_FORWARD[from] ?? []);
+  if (from !== "CONVERTED" && from !== "ORDER_CREATED") {
+    next.add("CANCELLED");
+    next.add("REJECTED");
+    next.add("EXPIRED");
+    next.add("COMPLETED");
+  }
+  next.delete(from);
+  return BULK_STATUS_OPTIONS.map((option) => option.value).filter((status) =>
+    next.has(status),
+  );
+}
+
+export function whatsappStatusLabel(status?: string | null): string {
+  switch (status) {
+    case "PENDING":
+      return "Pending";
+    case "PROCESSING":
+      return "Processing";
+    case "RETRYING":
+      return "Retrying";
+    case "ACCEPTED":
+      return "Accepted by WhatsApp API";
+    case "SENT":
+      return "Sent";
+    case "DELIVERED":
+      return "Delivered";
+    case "READ":
+      return "Read";
+    case "FAILED":
+      return "Failed";
+    case "CONFIG_INCOMPLETE":
+      return "Configuration incomplete";
+    default:
+      return "Not sent";
+  }
+}

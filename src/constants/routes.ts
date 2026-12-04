@@ -36,6 +36,7 @@ export const ROUTES = {
   USER_ONBOARDING: "/user-management/onboarding",
   ANALYTICS_REPORTS: "/analytics-reports",
   SYSTEM_SETTINGS: "/system-settings",
+  WHATSAPP_NOTIFICATIONS: "/system-settings/notifications/whatsapp",
   PURCHASE_ORDERS: "/central-warehouse",
   ORDERS: "/orders",
   NOTIFICATION_CENTER: "/notification-center",

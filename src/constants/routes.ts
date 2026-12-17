@@ -15,6 +15,7 @@ export const ROUTES = {
   USER_MANAGEMENT_CUSTOMERS: "/user-management/customers",
   LOGISTICS: "/logistics",
   FINANCE_PAYMENTS: "/finance-payments",
+  FINANCE_ONLINE_PAYMENTS: "/finance-payments/online",
   USER_MANAGEMENT_CUSTOMER_LOYALTY: "/user-management/customer-loyalty",
   CUSTOMER_APP_CMS_TESTIMONIALS: "/customer-app-cms/testimonials",
   CUSTOMER_EXECUTIVE_BULK_PROCUREMENT: "/customer-executive/bulk-procurement",

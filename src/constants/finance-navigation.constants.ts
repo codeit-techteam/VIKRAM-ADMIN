@@ -11,6 +11,10 @@ export const FINANCE_NAV_GROUPS: NavChildGroup[] = [
         label: "Finance & Payments",
         href: ROUTES.FINANCE_PAYMENTS,
       },
+      {
+        label: "Online Payments",
+        href: ROUTES.FINANCE_ONLINE_PAYMENTS,
+      },
     ],
   },
 ];

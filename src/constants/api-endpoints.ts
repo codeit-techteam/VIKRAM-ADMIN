@@ -318,6 +318,12 @@ export const API_ENDPOINTS = {
     BASE: "/finance",
     BY_ID: (id: string) => `/finance/${id}`,
   },
+  ADMIN_PAYMENTS: {
+    BASE: "/admin/payments",
+    BY_ID: (id: string) => `/admin/payments/${id}`,
+    RECONCILE: (id: string) => `/admin/payments/${id}/reconcile`,
+    REFUND: (id: string) => `/admin/payments/${id}/refund`,
+  },
   REPORTS: {
     BASE: "/reports",
     EXPORT: "/reports/export",

@@ -43,14 +43,19 @@ export function isProductVideoMedia(input: {
 }): boolean {
   if (input.type === "VIDEO") return true;
   const alt = input.altText?.trim().toUpperCase();
-  if (alt === PRODUCT_VIDEO_ALT || alt === "__PRODUCT_VIDEO__" || alt === "VIDEO") {
+  if (
+    alt === PRODUCT_VIDEO_ALT ||
+    alt === "__PRODUCT_VIDEO__" ||
+    alt === "VIDEO"
+  ) {
     return true;
   }
   if (input.mimeType?.toLowerCase().startsWith("video/")) return true;
   const url = input.url?.trim() ?? "";
   const path = url.split("?")[0].split("#")[0].toLowerCase();
   if (/\.(mp4|webm|mov|m4v)$/.test(path)) return true;
-  if (path.includes("/videos/") || path.includes("/products/video/")) return true;
+  if (path.includes("/videos/") || path.includes("/products/video/"))
+    return true;
   return false;
 }
 
@@ -81,6 +86,10 @@ export interface CatalogProduct {
   bulkThreshold?: number | null;
   status?: string;
   stockLeft?: number;
+  fulfilmentAvailable?: number;
+  warehouseAvailable?: number;
+  warehouseReserved?: number;
+  warehouseCurrent?: number;
   entityStatus?: string;
   isVisible?: boolean;
   categoryId?: string;
@@ -181,7 +190,9 @@ function mapProductToSku(
   };
 }
 
-function compactPayload<T extends Record<string, unknown>>(input: T): Partial<T> {
+function compactPayload<T extends Record<string, unknown>>(
+  input: T,
+): Partial<T> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
     if (value === undefined || value === null) continue;
@@ -206,7 +217,9 @@ async function patchDroppingUnknownProperties<T>(
     try {
       return await request(body);
     } catch (error) {
-      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      const status = axios.isAxiosError(error)
+        ? error.response?.status
+        : undefined;
       if (status !== 400) throw error;
       const forbidden = forbiddenPropertyNames(getApiErrorMessage(error));
       if (!forbidden.length) throw error;
@@ -331,13 +344,16 @@ export const catalogService = {
       isPrimary: img.isPrimary,
       ...(img.altText ? { altText: img.altText } : {}),
     }));
-    return patchDroppingUnknownProperties(async (body) => {
-      const { data } = await api.patch<ApiResponse<CatalogProduct>>(
-        `${API_ENDPOINTS.PRODUCTS.BY_ID(id)}/images`,
-        body,
-      );
-      return data.data;
-    }, { images: compatibleImages });
+    return patchDroppingUnknownProperties(
+      async (body) => {
+        const { data } = await api.patch<ApiResponse<CatalogProduct>>(
+          `${API_ENDPOINTS.PRODUCTS.BY_ID(id)}/images`,
+          body,
+        );
+        return data.data;
+      },
+      { images: compatibleImages },
+    );
   },
 
   setVideo: async (
@@ -436,7 +452,10 @@ export const catalogService = {
     }, payload);
   },
 
-  deleteVariant: async (productId: string, variantId: string): Promise<void> => {
+  deleteVariant: async (
+    productId: string,
+    variantId: string,
+  ): Promise<void> => {
     await api.delete(API_ENDPOINTS.PRODUCTS.VARIANT(productId, variantId));
   },
 

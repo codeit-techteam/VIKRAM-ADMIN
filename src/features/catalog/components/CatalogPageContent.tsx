@@ -42,9 +42,7 @@ function mapProduct(row: CatalogProduct): Product {
     row.unit ||
     "Bag";
   const stock =
-    cheapest != null
-      ? activeVariants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0)
-      : (row.stockLeft ?? 0);
+    row.warehouseCurrent ?? row.fulfilmentAvailable ?? row.stockLeft ?? 0;
   const isLive = row.entityStatus === "ACTIVE" && row.isVisible !== false;
   let status: Product["status"] = "DRAFT";
   if (isLive && stock <= 20 && stock > 0) status = "LOW_STOCK";

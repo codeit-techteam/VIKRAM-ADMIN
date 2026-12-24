@@ -222,13 +222,13 @@ export function DeliveryPricingPage() {
         engineData,
         etaData,
       ] = await Promise.all([
-          getDeliveryPricingSummary(),
-          listDeliveryPricingRules(),
-          getDeliveryBenefitConfig(),
-          listDeliveryVehicleConfigs(),
-          getDeliveryEngineConfig(),
-          getDeliveryEtaConfig().catch(() => null),
-        ]);
+        getDeliveryPricingSummary(),
+        listDeliveryPricingRules(),
+        getDeliveryBenefitConfig(),
+        listDeliveryVehicleConfigs(),
+        getDeliveryEngineConfig(),
+        getDeliveryEtaConfig().catch(() => null),
+      ]);
       setSummary(summaryData);
       setRules(rulesData);
       setBenefit(benefitData);
@@ -257,18 +257,26 @@ export function DeliveryPricingPage() {
           fallbackSpeedKmh: String(etaData.fallbackSpeedKmh),
           trafficMultiplier: String(etaData.trafficMultiplier),
           defaultSiteAccessMinutes: String(etaData.defaultSiteAccessMinutes),
-          rmcPlantPreparationMinutes: String(etaData.rmcPlantPreparationMinutes),
+          rmcPlantPreparationMinutes: String(
+            etaData.rmcPlantPreparationMinutes,
+          ),
           rmcMixerLoadingMinutes: String(etaData.rmcMixerLoadingMinutes),
-          confidenceHighSpreadMinutes: String(etaData.confidenceHighSpreadMinutes),
+          confidenceHighSpreadMinutes: String(
+            etaData.confidenceHighSpreadMinutes,
+          ),
           confidenceMediumSpreadMinutes: String(
             etaData.confidenceMediumSpreadMinutes,
           ),
-          confidenceLowSpreadMinutes: String(etaData.confidenceLowSpreadMinutes),
+          confidenceLowSpreadMinutes: String(
+            etaData.confidenceLowSpreadMinutes,
+          ),
         });
       }
     } catch (error) {
       setIsError(true);
-      notify.error(getApiErrorMessage(error, "Unable to load delivery pricing."));
+      notify.error(
+        getApiErrorMessage(error, "Unable to load delivery pricing."),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -375,11 +383,11 @@ export function DeliveryPricingPage() {
       await updateDeliveryPricingStatus(
         rule.id,
         next,
-        next === "INACTIVE" ? "Deactivated pricing rule" : "Activated pricing rule",
+        next === "INACTIVE"
+          ? "Deactivated pricing rule"
+          : "Activated pricing rule",
       );
-      notify.success(
-        next === "ACTIVE" ? "Rule activated" : "Rule deactivated",
-      );
+      notify.success(next === "ACTIVE" ? "Rule activated" : "Rule deactivated");
       await loadData();
     } catch (error) {
       notify.error(getApiErrorMessage(error, "Unable to update status."));
@@ -409,10 +417,12 @@ export function DeliveryPricingPage() {
       vehicleType: vehicle.vehicleType,
       displayName: vehicle.displayName,
       imageUrl: vehicle.imageUrl ?? null,
-      maxWeightKg: vehicle.maxWeightKg != null ? String(vehicle.maxWeightKg) : "",
+      maxWeightKg:
+        vehicle.maxWeightKg != null ? String(vehicle.maxWeightKg) : "",
       maxVolumeCft:
         vehicle.maxVolumeCft != null ? String(vehicle.maxVolumeCft) : "",
-      maxQuantity: vehicle.maxQuantity != null ? String(vehicle.maxQuantity) : "",
+      maxQuantity:
+        vehicle.maxQuantity != null ? String(vehicle.maxQuantity) : "",
       capacityUtilizationLimit: String(vehicle.capacityUtilizationLimit),
       priority: String(vehicle.priority),
       active: vehicle.active,
@@ -548,6 +558,12 @@ export function DeliveryPricingPage() {
 
   return (
     <div className="flex flex-col gap-5">
+      <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        Checkout uses the active rule for the vehicle selected by load and
+        eligibility. Updating Bike or E-Loader prices does not change a brick or
+        other heavy-material quote that requires a 3 Wheeler Loader or larger
+        vehicle.
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Active Vehicles"
@@ -581,8 +597,8 @@ export function DeliveryPricingPage() {
               Customer Delivery Benefits
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              Separate from Bike list price. Company absorption applies when free
-              bike deliveries are used.
+              Separate from Bike list price. Company absorption applies when
+              free bike deliveries are used.
             </p>
           </div>
           <Button
@@ -660,8 +676,8 @@ export function DeliveryPricingPage() {
               Vehicle Capacity
             </h2>
             <p className="text-sm text-gray-500">
-              Configure max weight / volume per pricing vehicle. Leave blank until
-              ops confirms real capacities — do not invent kg/CFT values.
+              Configure max weight / volume per pricing vehicle. Leave blank
+              until ops confirms real capacities — do not invent kg/CFT values.
             </p>
           </div>
         </div>
@@ -954,8 +970,9 @@ export function DeliveryPricingPage() {
                     <div className="flex items-center gap-3">
                       <VehiclePhoto
                         src={
-                          vehicles.find((v) => v.vehicleType === rule.vehicleType)
-                            ?.imageUrl
+                          vehicles.find(
+                            (v) => v.vehicleType === rule.vehicleType,
+                          )?.imageUrl
                         }
                         name={rule.vehicleDisplayName}
                       />
@@ -1347,9 +1364,7 @@ export function DeliveryPricingPage() {
                     value={vehicleEditor.avgLoadingTimeMinutes}
                     onChange={(e) =>
                       setVehicleEditor((s) =>
-                        s
-                          ? { ...s, avgLoadingTimeMinutes: e.target.value }
-                          : s,
+                        s ? { ...s, avgLoadingTimeMinutes: e.target.value } : s,
                       )
                     }
                   />
@@ -1364,9 +1379,7 @@ export function DeliveryPricingPage() {
                   value={vehicleEditor.avgUnloadingTimeMinutes}
                   onChange={(e) =>
                     setVehicleEditor((s) =>
-                      s
-                        ? { ...s, avgUnloadingTimeMinutes: e.target.value }
-                        : s,
+                      s ? { ...s, avgUnloadingTimeMinutes: e.target.value } : s,
                     )
                   }
                 />

@@ -17,6 +17,14 @@ import { FormSectionCard } from "@/components/shared/FormSectionCard";
 import { PillRadioGroup } from "@/components/shared/PillRadioGroup";
 import { RichTextEditor } from "@/components/shared/RichTextEditor";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -59,6 +67,7 @@ import {
   type CatalogVariantInput,
 } from "@/services/catalog.service";
 import { getApiErrorMessage } from "@/services/api";
+import { warehouseService } from "@/services/warehouse";
 import {
   attachCatalogCommerceMeta,
   commerceVariantKey,
@@ -130,7 +139,10 @@ function parseVariantValueAndUnit(variant: CatalogProductVariant): {
   return { value: label, unit };
 }
 
-function mapApiVariant(variant: CatalogProductVariant, index: number): ProductVariantFormValue {
+function mapApiVariant(
+  variant: CatalogProductVariant,
+  index: number,
+): ProductVariantFormValue {
   const price = toNumber(variant.sellingPrice ?? variant.price);
   const mrp = toNumber(variant.mrp, price);
   const parsed = parseVariantValueAndUnit(variant);
@@ -203,7 +215,8 @@ function dedupeFormVariants(
       (!existing.id && Boolean(variant.id)) ||
       (Boolean(existing.id) === Boolean(variant.id) &&
         (variant.stock > existing.stock ||
-          (variant.stock === existing.stock && variant.price < existing.price)));
+          (variant.stock === existing.stock &&
+            variant.price < existing.price)));
 
     if (preferNew) {
       bestByKey.set(key, {
@@ -212,7 +225,11 @@ function dedupeFormVariants(
         clientKey: variant.id || existing.id || variant.clientKey,
       });
     } else if (!existing.id && variant.id) {
-      bestByKey.set(key, { ...existing, id: variant.id, clientKey: variant.id });
+      bestByKey.set(key, {
+        ...existing,
+        id: variant.id,
+        clientKey: variant.id,
+      });
     }
   }
 
@@ -229,7 +246,9 @@ function mergeFormVariants(
   if (metaVariants.length === 0) return dedupeFormVariants(apiVariants);
   if (apiVariants.length === 0) return dedupeFormVariants(metaVariants);
   const used = new Set(
-    apiVariants.map((variant) => commerceVariantKey(variant.value, variant.unit)),
+    apiVariants.map((variant) =>
+      commerceVariantKey(variant.value, variant.unit),
+    ),
   );
   const extras = metaVariants.filter(
     (variant) => !used.has(commerceVariantKey(variant.value, variant.unit)),
@@ -305,7 +324,13 @@ function mapProductToFormValues(product: CatalogProduct): ProductFormSchema {
     unit: (cheapestUnit || commerceMeta?.unit || product.unit || "Bag").trim(),
     mrp: mrp > 0 ? Math.max(mrp, retail) : Math.max(retail, 1),
     sellingPrice: retail > 0 ? retail : 1,
-    currentStock: Math.max(0, product.stockLeft ?? 0),
+    currentStock: Math.max(
+      0,
+      product.warehouseCurrent ??
+        product.fulfilmentAvailable ??
+        product.stockLeft ??
+        0,
+    ),
     bulkTiers:
       product.bulkPrice != null && toNumber(product.bulkPrice) > 0
         ? [
@@ -388,7 +413,8 @@ function toVariantPayload(
   const value = variant.value.trim();
   return {
     attribute: resolved || attribute,
-    customAttribute: attribute === "Custom" ? customAttributeName.trim() : undefined,
+    customAttribute:
+      attribute === "Custom" ? customAttributeName.trim() : undefined,
     attributes: resolved ? { [resolved]: value } : undefined,
     value,
     unit: variant.unit.trim() || undefined,
@@ -493,6 +519,27 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadingProduct, setLoadingProduct] = useState(isEdit);
+  const [warehouseAvailable, setWarehouseAvailable] = useState(0);
+  const [warehouseReserved, setWarehouseReserved] = useState(0);
+  const [fulfilmentAvailable, setFulfilmentAvailable] = useState(0);
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [adjustType, setAdjustType] = useState<"INCREASE" | "DECREASE" | "SET">(
+    "INCREASE",
+  );
+  const [adjustQty, setAdjustQty] = useState("");
+  const [adjustReason, setAdjustReason] = useState("STOCK_RECEIVED");
+  const [adjustRemarks, setAdjustRemarks] = useState("");
+  const [adjusting, setAdjusting] = useState(false);
+  const [ledgerRows, setLedgerRows] = useState<
+    Array<{
+      id: string;
+      previousQuantity: number;
+      adjustmentQuantity: number;
+      newQuantity: number;
+      reason?: string | null;
+      createdAt: string;
+    }>
+  >([]);
   const hadInitialVideoRef = useRef(false);
   const { control, getValues, reset, setValue, setError } =
     useForm<ProductFormSchema>({
@@ -553,6 +600,17 @@ export function ProductForm({ productId }: ProductFormProps) {
         const mapped = mapProductToFormValues({ ...product, variants });
         hadInitialVideoRef.current = Boolean(mapped.video?.url);
         reset(mapped);
+        setWarehouseAvailable(product.warehouseAvailable ?? 0);
+        setWarehouseReserved(product.warehouseReserved ?? 0);
+        setFulfilmentAvailable(
+          product.fulfilmentAvailable ?? product.stockLeft ?? 0,
+        );
+        try {
+          const ledger = await warehouseService.listLedger(productId);
+          if (!cancelled) setLedgerRows(ledger.slice(0, 8));
+        } catch {
+          if (!cancelled) setLedgerRows([]);
+        }
       })
       .catch((error) => {
         if (cancelled) return;
@@ -738,6 +796,57 @@ export function ProductForm({ productId }: ProductFormProps) {
       notify.error(getApiErrorMessage(error, "Failed to save product"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const submitStockAdjustment = async () => {
+    if (!productId) return;
+    const qty = Number(adjustQty);
+    if (!Number.isInteger(qty) || qty < 0) {
+      notify.error("Enter a whole-number quantity");
+      return;
+    }
+    if (!adjustRemarks.trim()) {
+      notify.error("Add a remark for this stock adjustment");
+      return;
+    }
+    setAdjusting(true);
+    try {
+      await warehouseService.adjustInventory({
+        productId,
+        adjustmentType: adjustType,
+        adjustmentQty: adjustType === "SET" ? undefined : qty,
+        availableQty: adjustType === "SET" ? qty : undefined,
+        reason: adjustReason,
+        remarks: adjustRemarks.trim(),
+        idempotencyKey: `cms-stock:${productId}:${Date.now()}`,
+      });
+      const product = await catalogService.getProduct(productId);
+      setWarehouseAvailable(product.warehouseAvailable ?? 0);
+      setWarehouseReserved(product.warehouseReserved ?? 0);
+      setFulfilmentAvailable(
+        product.fulfilmentAvailable ?? product.stockLeft ?? 0,
+      );
+      setValue(
+        "currentStock",
+        Math.max(
+          0,
+          product.warehouseCurrent ??
+            product.fulfilmentAvailable ??
+            product.stockLeft ??
+            0,
+        ),
+      );
+      const ledger = await warehouseService.listLedger(productId);
+      setLedgerRows(ledger.slice(0, 8));
+      setAdjustOpen(false);
+      setAdjustQty("");
+      setAdjustRemarks("");
+      notify.success("Warehouse stock updated");
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, "Unable to adjust stock"));
+    } finally {
+      setAdjusting(false);
     }
   };
 
@@ -1116,7 +1225,10 @@ export function ProductForm({ productId }: ProductFormProps) {
                     name="unit"
                     render={({ field, fieldState }) => (
                       <div className="space-y-2">
-                        <Label htmlFor="product-unit" className={fieldLabelClassName}>
+                        <Label
+                          htmlFor="product-unit"
+                          className={fieldLabelClassName}
+                        >
                           Unit
                         </Label>
                         <Input
@@ -1143,98 +1255,129 @@ export function ProductForm({ productId }: ProductFormProps) {
                     )}
                   />
 
-              <Controller
-                control={control}
-                name="mrp"
-                render={({ field, fieldState }) => (
-                  <div className="space-y-2">
-                    <Label htmlFor="mrp" className={fieldLabelClassName}>
-                      MRP (₹)
-                    </Label>
-                    <Input
-                      id="mrp"
-                      type="number"
-                      min={0}
-                      value={field.value}
-                      onChange={(event) =>
-                        field.onChange(Number(event.target.value))
-                      }
-                      aria-invalid={!!fieldState.error}
-                    />
-                    {fieldState.error && (
-                      <p className="text-destructive text-sm">
-                        {fieldState.error.message}
-                      </p>
+                  <Controller
+                    control={control}
+                    name="mrp"
+                    render={({ field, fieldState }) => (
+                      <div className="space-y-2">
+                        <Label htmlFor="mrp" className={fieldLabelClassName}>
+                          MRP (₹)
+                        </Label>
+                        <Input
+                          id="mrp"
+                          type="number"
+                          min={0}
+                          value={field.value}
+                          onChange={(event) =>
+                            field.onChange(Number(event.target.value))
+                          }
+                          aria-invalid={!!fieldState.error}
+                        />
+                        {fieldState.error && (
+                          <p className="text-destructive text-sm">
+                            {fieldState.error.message}
+                          </p>
+                        )}
+                      </div>
                     )}
-                  </div>
-                )}
-              />
+                  />
 
-              <Controller
-                control={control}
-                name="sellingPrice"
-                render={({ field, fieldState }) => (
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="selling-price"
-                      className={fieldLabelClassName}
-                    >
-                      Selling Price (₹)
-                    </Label>
-                    <Input
-                      id="selling-price"
-                      type="number"
-                      min={0}
-                      value={field.value}
-                      onChange={(event) =>
-                        field.onChange(Number(event.target.value))
-                      }
-                      aria-invalid={!!fieldState.error}
-                    />
-                    {fieldState.error && (
-                      <p className="text-destructive text-sm">
-                        {fieldState.error.message}
-                      </p>
+                  <Controller
+                    control={control}
+                    name="sellingPrice"
+                    render={({ field, fieldState }) => (
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="selling-price"
+                          className={fieldLabelClassName}
+                        >
+                          Selling Price (₹)
+                        </Label>
+                        <Input
+                          id="selling-price"
+                          type="number"
+                          min={0}
+                          value={field.value}
+                          onChange={(event) =>
+                            field.onChange(Number(event.target.value))
+                          }
+                          aria-invalid={!!fieldState.error}
+                        />
+                        {fieldState.error && (
+                          <p className="text-destructive text-sm">
+                            {fieldState.error.message}
+                          </p>
+                        )}
+                      </div>
                     )}
-                  </div>
-                )}
-              />
+                  />
 
-              <Controller
-                control={control}
-                name="currentStock"
-                render={({ field, fieldState }) => (
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="current-stock"
-                      className={fieldLabelClassName}
-                    >
-                      Current Stock
-                    </Label>
-                    <Input
-                      id="current-stock"
-                      type="number"
-                      min={0}
-                      value={field.value}
-                      onChange={(event) =>
-                        field.onChange(Number(event.target.value))
-                      }
-                      aria-invalid={!!fieldState.error}
-                      disabled={isEdit}
-                      title={
-                        isEdit
-                          ? "Stock is managed via hub inventory"
-                          : undefined
-                      }
-                    />
-                    {fieldState.error && (
-                      <p className="text-destructive text-sm">
-                        {fieldState.error.message}
-                      </p>
+                  <Controller
+                    control={control}
+                    name="currentStock"
+                    render={({ field, fieldState }) => (
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="current-stock"
+                          className={fieldLabelClassName}
+                        >
+                          Current Stock
+                        </Label>
+                        <Input
+                          id="current-stock"
+                          type="number"
+                          min={0}
+                          value={field.value}
+                          onChange={(event) =>
+                            field.onChange(Number(event.target.value))
+                          }
+                          aria-invalid={!!fieldState.error}
+                          disabled={isEdit}
+                          title={
+                            isEdit
+                              ? "Stock is managed via warehouse inventory adjustments"
+                              : undefined
+                          }
+                        />
+                        {isEdit ? (
+                          <div className="space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
+                            <p>
+                              Warehouse available: {warehouseAvailable} ·
+                              Reserved: {warehouseReserved} · Fulfilment
+                              available: {fulfilmentAvailable}
+                            </p>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="h-8"
+                              onClick={() => setAdjustOpen(true)}
+                            >
+                              Adjust warehouse stock
+                            </Button>
+                            {ledgerRows.length > 0 ? (
+                              <ul className="space-y-1">
+                                {ledgerRows.map((row) => (
+                                  <li key={row.id}>
+                                    {row.previousQuantity} → {row.newQuantity} (
+                                    {row.adjustmentQuantity > 0 ? "+" : ""}
+                                    {row.adjustmentQuantity}) ·{" "}
+                                    {row.reason ?? "ADJUSTMENT"}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p>No warehouse stock movements recorded yet.</p>
+                            )}
+                          </div>
+                        ) : null}
+                        {fieldState.error && (
+                          <p className="text-destructive text-sm">
+                            {fieldState.error.message}
+                          </p>
+                        )}
+                      </div>
                     )}
-                  </div>
-                )}
-              />
+                  />
                 </div>
                 <CustomerAppPricePreview
                   mrp={formMrp}
@@ -1303,6 +1446,95 @@ export function ProductForm({ productId }: ProductFormProps) {
           </Button>
         </div>
       </div>
+      <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Adjust warehouse stock</DialogTitle>
+            <DialogDescription>
+              This updates Central Warehouse inventory and writes an audit
+              ledger entry. Product CMS details are not used as the stock
+              source.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Adjustment</Label>
+              <Select
+                value={adjustType}
+                onValueChange={(value) =>
+                  setAdjustType(value as "INCREASE" | "DECREASE" | "SET")
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="INCREASE">Increase stock</SelectItem>
+                  <SelectItem value="DECREASE">Decrease stock</SelectItem>
+                  <SelectItem value="SET">Correct to exact quantity</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Quantity</Label>
+              <Input
+                type="number"
+                min={0}
+                value={adjustQty}
+                onChange={(event) => setAdjustQty(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Reason</Label>
+              <Select value={adjustReason} onValueChange={setAdjustReason}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="STOCK_RECEIVED">
+                    New stock received
+                  </SelectItem>
+                  <SelectItem value="STOCK_DAMAGED">Damaged stock</SelectItem>
+                  <SelectItem value="STOCK_RETURNED">Returned stock</SelectItem>
+                  <SelectItem value="DISCREPANCY_CORRECTION">
+                    Inventory discrepancy
+                  </SelectItem>
+                  <SelectItem value="MANUAL_INCREASE">
+                    Manual increase
+                  </SelectItem>
+                  <SelectItem value="MANUAL_DECREASE">
+                    Manual decrease
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Remarks</Label>
+              <Input
+                value={adjustRemarks}
+                onChange={(event) => setAdjustRemarks(event.target.value)}
+                placeholder="Required for the audit trail"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAdjustOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={adjusting}
+              onClick={() => void submitStockAdjustment()}
+            >
+              {adjusting ? "Saving…" : "Save adjustment"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }

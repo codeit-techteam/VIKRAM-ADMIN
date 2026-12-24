@@ -137,6 +137,8 @@ export const API_ENDPOINTS = {
     DASHBOARD: "/admin/warehouse/dashboard",
     INVENTORY: "/admin/warehouse/inventory",
     INVENTORY_EXPORT: "/admin/warehouse/inventory/export",
+    INVENTORY_LEDGER: (productId: string) =>
+      `/admin/warehouse/inventory/${productId}/ledger`,
     ALLOCATIONS: "/admin/warehouse/allocations",
     TRANSFERS: "/admin/warehouse/transfers",
     TRANSFER_BY_ID: (id: string) => `/admin/warehouse/transfers/${id}`,
@@ -323,6 +325,9 @@ export const API_ENDPOINTS = {
     BY_ID: (id: string) => `/admin/payments/${id}`,
     RECONCILE: (id: string) => `/admin/payments/${id}/reconcile`,
     REFUND: (id: string) => `/admin/payments/${id}/refund`,
+  },
+  ADMIN_FINANCE: {
+    REFUNDS: "/admin/finance/refunds",
   },
   REPORTS: {
     BASE: "/reports",

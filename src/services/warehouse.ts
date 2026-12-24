@@ -182,6 +182,10 @@ export const warehouseService = {
     productId: string;
     availableQty?: number;
     reservedQty?: number;
+    adjustmentType?: "SET" | "INCREASE" | "DECREASE";
+    adjustmentQty?: number;
+    reason?: string;
+    idempotencyKey?: string;
     lowStockThreshold?: number;
     minimumStock?: number;
     maximumStock?: number;
@@ -191,6 +195,37 @@ export const warehouseService = {
       API_ENDPOINTS.WAREHOUSE.INVENTORY,
       payload,
     );
+    return data.data;
+  },
+
+  listLedger: async (
+    productId: string,
+  ): Promise<
+    Array<{
+      id: string;
+      previousQuantity: number;
+      adjustmentQuantity: number;
+      newQuantity: number;
+      reason?: string | null;
+      remarks?: string | null;
+      createdBy?: string | null;
+      createdAt: string;
+    }>
+  > => {
+    const { data } = await api.get<
+      ApiResponse<
+        Array<{
+          id: string;
+          previousQuantity: number;
+          adjustmentQuantity: number;
+          newQuantity: number;
+          reason?: string | null;
+          remarks?: string | null;
+          createdBy?: string | null;
+          createdAt: string;
+        }>
+      >
+    >(API_ENDPOINTS.WAREHOUSE.INVENTORY_LEDGER(productId));
     return data.data;
   },
 

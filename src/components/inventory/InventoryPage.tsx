@@ -361,6 +361,8 @@ export function InventoryPage() {
   const handleAdjustConfirm = async (payload: {
     availableQty: number;
     minimumStock: number;
+    reason: string;
+    referenceNo: string;
     remarks: string;
   }) => {
     if (!selectedItem?.productId) {
@@ -375,6 +377,8 @@ export function InventoryPage() {
         availableQty: payload.availableQty,
         minimumStock: payload.minimumStock,
         lowStockThreshold: payload.minimumStock,
+        reason: payload.reason,
+        referenceNo: payload.referenceNo || undefined,
         remarks: payload.remarks,
       });
       notify.success(

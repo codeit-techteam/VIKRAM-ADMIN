@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { format } from "date-fns";
 
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -8,6 +9,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { Pagination } from "@/components/shared/Pagination";
 import { StatCard } from "@/components/shared/StatCard";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -31,60 +33,95 @@ import type { ApiResponse } from "@/types/api";
 import { formatCurrency } from "@/utils/format-currency";
 import { notify } from "@/utils/notify";
 
-interface RefundRow {
-  id: string;
-  amount: number | string;
-  reason: string;
-  status: string;
-  displayStatus?: string;
-  refundType?: string;
-  providerRefundId?: string | null;
-  createdAt: string;
-  updatedAt: string;
-  customer?: { fullName?: string | null; phone?: string | null } | null;
-  order?: { orderNumber?: string | null } | null;
-  payment?: {
-    providerPaymentId?: string | null;
-    amount?: number | string;
-  } | null;
+interface Dashboard {
+  total: number;
+  pendingReview: number;
+  underInvestigation: number;
+  approved: number;
+  rejected: number;
+  awaitingPickup: number;
+  awaitingInspection: number;
+  refundProcessing: number;
+  completed: number;
+  totalRefundedAmount: number;
 }
 
-interface RefundLedgerResponse {
-  data: RefundRow[];
-  summary: { pending: number; approved: number; rejected: number };
-  meta: { page: number; limit: number; total: number; totalPages: number };
+interface RefundRow {
+  id: string;
+  requestNumber: string;
+  orderNumber: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  items: Array<{ quantity: number }>;
+  requestedAmount: number;
+  reasonCode: string;
+  status: string;
+  assignedAdminId?: string | null;
+  priority: string;
+  createdAt: string;
 }
+
+const STATUSES = [
+  "ALL",
+  "REQUESTED",
+  "UNDER_REVIEW",
+  "INFO_REQUIRED",
+  "APPROVED",
+  "REJECTED",
+  "RETURN_REQUIRED",
+  "PICKUP_SCHEDULED",
+  "RECEIVED",
+  "INSPECTED",
+  "REFUND_INITIATED",
+  "REFUND_PROCESSING",
+  "REFUNDED",
+  "PARTIALLY_REFUNDED",
+  "FAILED",
+  "ESCALATED",
+];
 
 export function RefundsPage() {
   const [status, setStatus] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<RefundRow[]>([]);
-  const [summary, setSummary] = useState({
-    pending: 0,
-    approved: 0,
-    rejected: 0,
-  });
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await api.get<ApiResponse<RefundLedgerResponse>>(
-        API_ENDPOINTS.ADMIN_FINANCE.REFUNDS,
-        {
+      const [dash, list] = await Promise.all([
+        api.get<ApiResponse<Dashboard>>(API_ENDPOINTS.ADMIN_REFUNDS.DASHBOARD),
+        api.get<
+          ApiResponse<{
+            data: RefundRow[];
+            meta: {
+              page: number;
+              limit: number;
+              total: number;
+              totalPages: number;
+            };
+          }>
+        >(API_ENDPOINTS.ADMIN_REFUNDS.BASE, {
           params: {
             page,
             limit: 20,
             ...(status !== "ALL" ? { status } : {}),
+            ...(search.trim() ? { search: search.trim() } : {}),
+            ...(fromDate ? { fromDate } : {}),
+            ...(toDate ? { toDate } : {}),
           },
-        },
-      );
-      setRows(data.data.data ?? []);
-      setSummary(data.data.summary);
-      setTotalPages(data.data.meta.totalPages || 1);
-      setTotalItems(data.data.meta.total || 0);
+        }),
+      ]);
+      setDashboard(dash.data.data);
+      setRows(list.data.data.data ?? []);
+      setTotalPages(list.data.data.meta.totalPages || 1);
+      setTotalItems(list.data.data.meta.total || 0);
     } catch (error) {
       notify.error(
         error instanceof Error ? error.message : "Unable to load refunds",
@@ -92,7 +129,7 @@ export function RefundsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, status]);
+  }, [fromDate, page, search, status, toDate]);
 
   useEffect(() => {
     void load();
@@ -101,89 +138,150 @@ export function RefundsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Refunds"
-        description="Refund ledger linked to original Razorpay payments. A refund is completed only after the provider confirms it."
+        title="Refunds & Returns"
+        description="Customer refund requests from the live database. A refund is completed only after Razorpay confirmation or verified COD payout."
         breadcrumbs={getNavBreadcrumbsFromPath(ROUTES.FINANCE_REFUNDS)}
         actions={
-          <Button variant="outline" onClick={() => void load()}>
-            Refresh
-          </Button>
+          <div className="flex gap-2">
+            <Link href={ROUTES.FINANCE_REFUND_POLICY}>
+              <Button variant="outline">Refund policy</Button>
+            </Link>
+            <Button variant="outline" onClick={() => void load()}>
+              Refresh
+            </Button>
+          </div>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
-          label="Pending / processing"
-          value={formatCurrency(summary.pending)}
+          label="Total requests"
+          value={String(dashboard?.total ?? 0)}
         />
-        <StatCard label="Processed" value={formatCurrency(summary.approved)} />
-        <StatCard label="Failed" value={formatCurrency(summary.rejected)} />
+        <StatCard
+          label="Pending review"
+          value={String(dashboard?.pendingReview ?? 0)}
+        />
+        <StatCard
+          label="Under investigation"
+          value={String(dashboard?.underInvestigation ?? 0)}
+        />
+        <StatCard label="Approved" value={String(dashboard?.approved ?? 0)} />
+        <StatCard label="Rejected" value={String(dashboard?.rejected ?? 0)} />
+        <StatCard
+          label="Awaiting pickup"
+          value={String(dashboard?.awaitingPickup ?? 0)}
+        />
+        <StatCard
+          label="Awaiting inspection"
+          value={String(dashboard?.awaitingInspection ?? 0)}
+        />
+        <StatCard
+          label="Refund processing"
+          value={String(dashboard?.refundProcessing ?? 0)}
+        />
+        <StatCard label="Completed" value={String(dashboard?.completed ?? 0)} />
+        <StatCard
+          label="Total refunded"
+          value={formatCurrency(dashboard?.totalRefundedAmount ?? 0)}
+        />
       </div>
 
-      <Select
-        value={status}
-        onValueChange={(value) => {
-          setStatus(value);
-          setPage(1);
-        }}
-      >
-        <SelectTrigger className="w-48">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="ALL">All statuses</SelectItem>
-          <SelectItem value="PENDING">Pending</SelectItem>
-          <SelectItem value="APPROVED">Processed</SelectItem>
-          <SelectItem value="REJECTED">Failed</SelectItem>
-        </SelectContent>
-      </Select>
+      <div className="flex flex-wrap gap-3">
+        <Input
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+          placeholder="Search request, order, customer"
+          className="w-64"
+        />
+        <Input
+          type="date"
+          value={fromDate}
+          onChange={(event) => {
+            setFromDate(event.target.value);
+            setPage(1);
+          }}
+        />
+        <Input
+          type="date"
+          value={toDate}
+          onChange={(event) => {
+            setToDate(event.target.value);
+            setPage(1);
+          }}
+        />
+        <Select
+          value={status}
+          onValueChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUSES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {value === "ALL" ? "All statuses" : value.replace(/_/g, " ")}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       {loading ? (
         <p className="text-muted-foreground text-sm">Loading refunds…</p>
       ) : rows.length === 0 ? (
         <EmptyState
-          title="No refunds found"
-          description="Refunds appear here after an eligible payment is refunded."
+          title="No refund requests found"
+          description="Requests appear here after a customer or cancellation creates one."
         />
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Refund ID</TableHead>
+              <TableHead>Request</TableHead>
               <TableHead>Order</TableHead>
               <TableHead>Customer</TableHead>
-              <TableHead>Original payment</TableHead>
+              <TableHead>Qty</TableHead>
               <TableHead>Amount</TableHead>
-              <TableHead>Type</TableHead>
+              <TableHead>Reason</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Razorpay refund</TableHead>
-              <TableHead>Updated</TableHead>
+              <TableHead>Priority</TableHead>
+              <TableHead>Requested</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className="font-mono text-xs">
-                  {row.id.slice(0, 8)}
-                </TableCell>
-                <TableCell>{row.order?.orderNumber ?? "—"}</TableCell>
                 <TableCell>
-                  {row.customer?.fullName ?? "—"}
+                  <Link
+                    href={`${ROUTES.FINANCE_REFUNDS}/${row.id}`}
+                    className="font-mono text-xs underline"
+                  >
+                    {row.requestNumber}
+                  </Link>
+                </TableCell>
+                <TableCell>{row.orderNumber}</TableCell>
+                <TableCell>
+                  {row.customerName ?? "—"}
                   <div className="text-muted-foreground text-xs">
-                    {row.customer?.phone ?? ""}
+                    {row.customerPhone ?? ""}
                   </div>
                 </TableCell>
-                <TableCell className="font-mono text-xs">
-                  {row.payment?.providerPaymentId ?? "—"}
-                </TableCell>
-                <TableCell>{formatCurrency(Number(row.amount))}</TableCell>
-                <TableCell>{row.refundType ?? "FULL"}</TableCell>
-                <TableCell>{row.displayStatus ?? row.status}</TableCell>
-                <TableCell className="font-mono text-xs">
-                  {row.providerRefundId ?? "pending gateway id"}
-                </TableCell>
                 <TableCell>
-                  {format(new Date(row.updatedAt), "dd MMM yyyy, HH:mm")}
+                  {row.items.reduce((sum, item) => sum + item.quantity, 0)}
+                </TableCell>
+                <TableCell>{formatCurrency(row.requestedAmount)}</TableCell>
+                <TableCell>{row.reasonCode.replace(/_/g, " ")}</TableCell>
+                <TableCell>{row.status.replace(/_/g, " ")}</TableCell>
+                <TableCell>{row.priority}</TableCell>
+                <TableCell>
+                  {format(new Date(row.createdAt), "dd MMM yyyy, HH:mm")}
                 </TableCell>
               </TableRow>
             ))}

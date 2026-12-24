@@ -100,6 +100,8 @@ export interface CatalogProduct {
   variants?: CatalogProductVariant[];
   hasVariants?: boolean;
   defaultVariantId?: string | null;
+  hsnCode?: string | null;
+  gst?: number | string | null;
 }
 
 export interface CatalogCategory {
@@ -135,6 +137,7 @@ export interface CreateCatalogProductInput {
   isVisible?: boolean;
   displayOrder?: number;
   gst?: number;
+  hsnCode?: string;
   initialStock?: number;
   lowStockThreshold?: number;
   minimumStock?: number;

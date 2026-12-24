@@ -102,7 +102,10 @@ export const productVariantFormSchema = z.object({
   sku: z.string().max(80),
   mrp: z.number().min(0, "MRP cannot be negative"),
   price: z.number().min(0, "Selling price cannot be negative"),
-  stock: z.number().int("Stock must be a whole number").min(0, "Stock cannot be negative"),
+  stock: z
+    .number()
+    .int("Stock must be a whole number")
+    .min(0, "Stock cannot be negative"),
   isActive: z.boolean(),
   imageUrl: z.string(),
   displayOrder: z.number().int().min(0),
@@ -138,10 +141,15 @@ export const productFormSchema = z
     variantAttribute: z.enum(VARIANT_ATTRIBUTES),
     customAttributeName: z.string().max(80),
     variants: z.array(productVariantFormSchema),
+    hsnCode: z.string().max(16).optional(),
+    gst: z.number().min(0).max(100).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.hasVariants) {
-      if (data.variantAttribute === "Custom" && !data.customAttributeName.trim()) {
+      if (
+        data.variantAttribute === "Custom" &&
+        !data.customAttributeName.trim()
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["customAttributeName"],

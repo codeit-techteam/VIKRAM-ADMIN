@@ -32,6 +32,20 @@ export default function SystemSettingsPage() {
             Manage Bulk Procurement recipients for the Bajriwala enquiry alert.
           </p>
         </Link>
+        <Link
+          href={ROUTES.BUSINESS_SETTINGS}
+          className="rounded-xl border border-gray-200 bg-white p-5 transition hover:border-gray-300"
+        >
+          <p className="text-xs font-medium tracking-wide text-[#64748B] uppercase">
+            Finance
+          </p>
+          <h2 className="mt-2 text-base font-semibold text-[#1A1A1A]">
+            GST & Invoice Profile
+          </h2>
+          <p className="mt-1 text-sm text-[#64748B]">
+            Configure legal name, GSTIN, registered address, and invoice terms.
+          </p>
+        </Link>
       </div>
     </div>
   );

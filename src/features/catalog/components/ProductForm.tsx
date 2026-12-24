@@ -348,6 +348,8 @@ function mapProductToFormValues(product: CatalogProduct): ProductFormSchema {
     variantAttribute,
     customAttributeName,
     variants,
+    hsnCode: product.hsnCode ?? "",
+    gst: product.gst != null ? Number(product.gst) : 18,
   };
 }
 
@@ -703,6 +705,8 @@ export function ProductForm({ productId }: ProductFormProps) {
         isVisible: publish,
         entityStatus: publish ? "ACTIVE" : "DRAFT",
         hasVariants: data.hasVariants,
+        hsnCode: data.hsnCode?.trim() || undefined,
+        gst: data.gst,
       };
 
       const persistVideo = async (targetProductId: string) => {
@@ -760,6 +764,8 @@ export function ProductForm({ productId }: ProductFormProps) {
           isFeatured: false,
           hasVariants: data.hasVariants,
           initialStock,
+          hsnCode: data.hsnCode?.trim() || undefined,
+          gst: data.gst,
         });
 
         if (!publish) {
@@ -1386,6 +1392,44 @@ export function ProductForm({ productId }: ProductFormProps) {
                 />
               </>
             )}
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <Controller
+                control={control}
+                name="hsnCode"
+                render={({ field }) => (
+                  <div className="space-y-2">
+                    <Label className={fieldLabelClassName}>HSN Code</Label>
+                    <Input
+                      {...field}
+                      value={field.value ?? ""}
+                      placeholder="Leave blank if not configured"
+                    />
+                    <p className="text-xs text-gray-400">
+                      Required on GST tax invoices. Do not invent a code.
+                    </p>
+                  </div>
+                )}
+              />
+              <Controller
+                control={control}
+                name="gst"
+                render={({ field }) => (
+                  <div className="space-y-2">
+                    <Label className={fieldLabelClassName}>GST %</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={field.value ?? 18}
+                      onChange={(event) =>
+                        field.onChange(Number(event.target.value))
+                      }
+                    />
+                  </div>
+                )}
+              />
+            </div>
 
             <div className="space-y-3">
               <Label className={fieldLabelClassName}>Bulk Pricing Tiers</Label>

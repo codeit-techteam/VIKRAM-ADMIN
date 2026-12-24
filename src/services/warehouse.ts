@@ -185,6 +185,7 @@ export const warehouseService = {
     adjustmentType?: "SET" | "INCREASE" | "DECREASE";
     adjustmentQty?: number;
     reason?: string;
+    referenceNo?: string;
     idempotencyKey?: string;
     lowStockThreshold?: number;
     minimumStock?: number;

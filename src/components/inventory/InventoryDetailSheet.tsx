@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { InventoryStatusBadge } from "@/components/inventory/InventoryStatusBadge";
 import { SafeRemoteImage } from "@/components/shared/SafeRemoteImage";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,7 @@ import {
   getAvailableStock,
   getInventoryStockStatus,
 } from "@/mock/inventory";
+import { warehouseService } from "@/services/warehouse";
 import type { InventoryItem } from "@/types/inventory.types";
 import { cn } from "@/lib/utils";
 import { ArrowRightLeft, Pencil } from "lucide-react";
@@ -56,6 +59,17 @@ function Metric({
   );
 }
 
+type LedgerRow = {
+  id: string;
+  previousQuantity: number;
+  adjustmentQuantity: number;
+  newQuantity: number;
+  reason?: string | null;
+  remarks?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
+};
+
 export function InventoryDetailSheet({
   open,
   onOpenChange,
@@ -65,6 +79,34 @@ export function InventoryDetailSheet({
 }: InventoryDetailSheetProps) {
   const available = item ? getAvailableStock(item) : 0;
   const status = item ? getInventoryStockStatus(item) : "in-stock";
+  const [ledger, setLedger] = useState<LedgerRow[]>([]);
+  const [ledgerError, setLedgerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !item?.productId) {
+      setLedger([]);
+      setLedgerError(null);
+      return;
+    }
+    let cancelled = false;
+    void warehouseService
+      .listLedger(item.productId)
+      .then((rows) => {
+        if (!cancelled) {
+          setLedger(rows);
+          setLedgerError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLedger([]);
+          setLedgerError("Unable to load stock movement history.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, item?.productId]);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -89,7 +131,9 @@ export function InventoryDetailSheet({
                   <SheetTitle className="text-lg text-[#1A1A1A]">
                     {item.productName}
                   </SheetTitle>
-                  <SheetDescription className="mt-1">{item.sku}</SheetDescription>
+                  <SheetDescription className="mt-1">
+                    {item.sku}
+                  </SheetDescription>
                   <div className="mt-3">
                     <InventoryStatusBadge status={status} />
                   </div>
@@ -146,6 +190,42 @@ export function InventoryDetailSheet({
                     value={`₹${(item.currentStock * item.purchasePrice).toLocaleString("en-IN")}`}
                   />
                 </div>
+              </section>
+
+              <section>
+                <h3 className="text-sm font-semibold text-[#1A1A1A]">
+                  Stock movement history
+                </h3>
+                {ledgerError ? (
+                  <p className="mt-3 text-sm text-red-600">{ledgerError}</p>
+                ) : ledger.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#64748B]">
+                    No stock movements recorded for this product.
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {ledger.slice(0, 12).map((row) => (
+                      <div
+                        key={row.id}
+                        className="rounded-lg border border-gray-100 bg-[#FAFAFA] p-3"
+                      >
+                        <p className="text-xs text-[#64748B]">
+                          {new Date(row.createdAt).toLocaleString("en-IN")}
+                          {row.createdBy ? ` · ${row.createdBy}` : ""}
+                        </p>
+                        <p className="mt-1 text-sm font-medium text-[#1A1A1A]">
+                          {row.previousQuantity} → {row.newQuantity}
+                          {row.reason ? ` · ${row.reason}` : ""}
+                        </p>
+                        {row.remarks ? (
+                          <p className="mt-1 text-xs text-[#64748B]">
+                            {row.remarks}
+                          </p>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
             </div>
 

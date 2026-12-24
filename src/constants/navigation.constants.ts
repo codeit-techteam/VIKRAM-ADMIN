@@ -209,6 +209,15 @@ export const NAV_SECTIONS: NavSection[] = [
               },
             ],
           },
+          {
+            label: "Business",
+            items: [
+              {
+                label: "GST & Invoice Profile",
+                href: "/system-settings/business",
+              },
+            ],
+          },
         ],
       },
     ],

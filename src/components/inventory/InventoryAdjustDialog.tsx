@@ -24,6 +24,8 @@ interface InventoryAdjustDialogProps {
   onConfirm: (payload: {
     availableQty: number;
     minimumStock: number;
+    reason: string;
+    referenceNo: string;
     remarks: string;
   }) => void;
 }
@@ -37,12 +39,16 @@ export function InventoryAdjustDialog({
 }: InventoryAdjustDialogProps) {
   const [quantity, setQuantity] = useState("");
   const [minimumStock, setMinimumStock] = useState("");
+  const [reason, setReason] = useState("");
+  const [referenceNo, setReferenceNo] = useState("");
   const [remarks, setRemarks] = useState("");
 
   useEffect(() => {
     if (item && open) {
       setQuantity(String(getAvailableStock(item)));
       setMinimumStock(String(item.minimumStock));
+      setReason("");
+      setReferenceNo("");
       setRemarks("");
     }
   }, [item, open]);
@@ -54,6 +60,7 @@ export function InventoryAdjustDialog({
     parsedQty >= 0 &&
     Number.isFinite(parsedMin) &&
     parsedMin >= 0 &&
+    reason.trim().length > 0 &&
     remarks.trim().length > 0;
 
   return (
@@ -83,9 +90,9 @@ export function InventoryAdjustDialog({
             />
             {item ? (
               <p className="mt-1.5 text-xs text-[#94A3B8]">
-                Current: {formatStockQuantity(getAvailableStock(item), item.unit)}{" "}
-                · Reserved:{" "}
-                {formatStockQuantity(item.committedStock, item.unit)}
+                Current:{" "}
+                {formatStockQuantity(getAvailableStock(item), item.unit)} ·
+                Reserved: {formatStockQuantity(item.committedStock, item.unit)}
               </p>
             ) : null}
           </div>
@@ -106,10 +113,32 @@ export function InventoryAdjustDialog({
             <label className="text-xs font-medium tracking-wide text-[#64748B] uppercase">
               Reason
             </label>
+            <Input
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Cycle count / damage / correction"
+              className="mt-1.5 h-10"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium tracking-wide text-[#64748B] uppercase">
+              Reference
+            </label>
+            <Input
+              value={referenceNo}
+              onChange={(event) => setReferenceNo(event.target.value)}
+              placeholder="GRN, PO, or count sheet number"
+              className="mt-1.5 h-10"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium tracking-wide text-[#64748B] uppercase">
+              Remarks
+            </label>
             <Textarea
               value={remarks}
               onChange={(event) => setRemarks(event.target.value)}
-              placeholder="Cycle count / damage / correction…"
+              placeholder="Audit notes for this stock movement"
               className="mt-1.5 min-h-20"
             />
           </div>
@@ -131,6 +160,8 @@ export function InventoryAdjustDialog({
               onConfirm({
                 availableQty: Math.round(parsedQty),
                 minimumStock: Math.round(parsedMin),
+                reason: reason.trim(),
+                referenceNo: referenceNo.trim(),
                 remarks: remarks.trim(),
               })
             }

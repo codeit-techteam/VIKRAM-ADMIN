@@ -19,6 +19,10 @@ export const FINANCE_NAV_GROUPS: NavChildGroup[] = [
         label: "Refunds",
         href: ROUTES.FINANCE_REFUNDS,
       },
+      {
+        label: "Refund Policy",
+        href: ROUTES.FINANCE_REFUND_POLICY,
+      },
     ],
   },
 ];

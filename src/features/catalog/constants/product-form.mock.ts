@@ -47,6 +47,8 @@ export const PRODUCT_FORM_DEFAULT_VALUES: ProductFormSchema = {
   variantAttribute: "Size",
   customAttributeName: "",
   variants: [],
+  hsnCode: "",
+  gst: 18,
 };
 
 export const LAST_SAVED_LABEL = "02:45 PM";

@@ -17,6 +17,8 @@ export const ROUTES = {
   FINANCE_PAYMENTS: "/finance-payments",
   FINANCE_ONLINE_PAYMENTS: "/finance-payments/online",
   FINANCE_REFUNDS: "/finance-payments/refunds",
+  FINANCE_REFUND_POLICY: "/finance-payments/refunds/policy",
+  BUSINESS_SETTINGS: "/system-settings/business",
   USER_MANAGEMENT_CUSTOMER_LOYALTY: "/user-management/customer-loyalty",
   CUSTOMER_APP_CMS_TESTIMONIALS: "/customer-app-cms/testimonials",
   CUSTOMER_EXECUTIVE_BULK_PROCUREMENT: "/customer-executive/bulk-procurement",

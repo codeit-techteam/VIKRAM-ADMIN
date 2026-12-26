@@ -70,17 +70,21 @@ export function CeOrdersPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
-  const fetchOrders = useCallback(() => {
-    void loadOrders({
-      page: currentPage,
-      limit: CE_PAGE_SIZE,
-      filters: appliedFilters,
-    });
-  }, [loadOrders, currentPage, appliedFilters]);
+  const fetchOrders = useCallback(
+    (silent = false) => {
+      void loadOrders({
+        page: currentPage,
+        limit: CE_PAGE_SIZE,
+        filters: appliedFilters,
+        silent,
+      });
+    },
+    [loadOrders, currentPage, appliedFilters],
+  );
 
   useEffect(() => {
     fetchOrders();
-    const timer = window.setInterval(fetchOrders, 10_000);
+    const timer = window.setInterval(() => fetchOrders(true), 10_000);
     return () => window.clearInterval(timer);
   }, [fetchOrders]);
 
@@ -299,7 +303,7 @@ export function CeOrdersPage() {
             variant="outline"
             size="sm"
             className="mt-2"
-            onClick={fetchOrders}
+            onClick={() => fetchOrders()}
           >
             Retry
           </Button>
@@ -353,9 +357,11 @@ export function CeOrdersPage() {
                   <TableCell>{order.managerName || "—"}</TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-0.5">
-                      <span>{formatPaymentMethodLabel(order.paymentMethod)}</span>
+                      <span>
+                        {formatPaymentMethodLabel(order.paymentMethod)}
+                      </span>
                       {order.paymentStatus ? (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-muted-foreground text-xs">
                           {order.paymentStatus.replaceAll("_", " ")}
                         </span>
                       ) : null}

@@ -197,6 +197,7 @@ export const API_ENDPOINTS = {
   CATEGORIES: {
     BASE: "/admin/categories",
     BY_ID: (id: string) => `/admin/categories/${id}`,
+    REORDER: "/admin/categories/reorder",
   },
   CUSTOMER_EXECUTIVE: {
     BASE: "/admin/customer-executive",

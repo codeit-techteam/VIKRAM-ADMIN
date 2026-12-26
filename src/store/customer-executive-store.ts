@@ -48,6 +48,10 @@ import type { CatalogProduct } from "@/services/catalog.service";
 
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status === 502 || status === 503 || status === 504) {
+      return "The server is temporarily unavailable. Please retry.";
+    }
     const message = error.response?.data?.message;
     if (typeof message === "string" && message.trim()) return message;
     return error.message;
@@ -123,6 +127,7 @@ interface CustomerExecutiveStore {
     limit?: number;
     filters?: CeOrderFilters;
     customerId?: string;
+    silent?: boolean;
   }) => Promise<void>;
   loadPayments: (params?: {
     page?: number;
@@ -281,16 +286,17 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
             : activities
         ).map((item) => mapApiActivity(item));
 
-        const pendingPaymentsResult = await customerExecutiveService.getPayments(
-          { page: 1, limit: 5, status: "PENDING" },
-        );
+        const pendingPaymentsResult =
+          await customerExecutiveService.getPayments({
+            page: 1,
+            limit: 5,
+            status: "PENDING",
+          });
 
         set({
           dashboardStats: stats,
           activities: recentActivities,
-          payments: pendingPaymentsResult.data.map((row) =>
-            mapApiPayment(row),
-          ),
+          payments: pendingPaymentsResult.data.map((row) => mapApiPayment(row)),
           dashboardLoading: false,
           dashboardError: null,
         });
@@ -314,7 +320,8 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
             filters?.status && filters.status !== "ALL"
               ? filters.status
               : undefined,
-          city: filters?.city && filters.city !== "ALL" ? filters.city : undefined,
+          city:
+            filters?.city && filters.city !== "ALL" ? filters.city : undefined,
           customerType:
             filters?.customerType && filters.customerType !== "ALL"
               ? filters.customerType
@@ -329,7 +336,11 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
 
         set({
           customers,
-          customersMeta: mapPaginationMeta(result.meta, params?.page, params?.limit),
+          customersMeta: mapPaginationMeta(
+            result.meta,
+            params?.page,
+            params?.limit,
+          ),
           customersLoading: false,
           customersError: null,
         });
@@ -385,7 +396,8 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
     },
 
     loadOrders: async (params) => {
-      set({ ordersLoading: true, ordersError: null });
+      const silent = params?.silent === true && get().orders.length > 0;
+      if (!silent) set({ ordersLoading: true, ordersError: null });
       try {
         const filters = params?.filters;
         const result = await customerExecutiveService.getOrders({
@@ -395,9 +407,11 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
           status:
             filters?.assignment === "UNASSIGNED"
               ? undefined
-              : filters?.status && filters.status !== "ALL"
-                ? filters.status
-                : undefined,
+              : filters?.statusGroup === "IN_TRANSIT"
+                ? "IN_TRANSIT"
+                : filters?.status && filters.status !== "ALL"
+                  ? filters.status
+                  : undefined,
           orderSource:
             filters?.orderSource && filters.orderSource !== "ALL"
               ? filters.orderSource
@@ -408,14 +422,18 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
 
         set({
           orders: result.data.map((row) => mapApiOrder(row)),
-          ordersMeta: mapPaginationMeta(result.meta, params?.page, params?.limit),
+          ordersMeta: mapPaginationMeta(
+            result.meta,
+            params?.page,
+            params?.limit,
+          ),
           ordersLoading: false,
           ordersError: null,
         });
       } catch (error) {
         set({
           ordersLoading: false,
-          ordersError: getErrorMessage(error),
+          ordersError: silent ? get().ordersError : getErrorMessage(error),
         });
       }
     },
@@ -456,7 +474,11 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
 
         set({
           payments: result.data.map((row) => mapApiPayment(row)),
-          paymentsMeta: mapPaginationMeta(result.meta, params?.page, params?.limit),
+          paymentsMeta: mapPaginationMeta(
+            result.meta,
+            params?.page,
+            params?.limit,
+          ),
           paymentsLoading: false,
           paymentsError: null,
         });
@@ -482,7 +504,9 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
               : undefined,
           priority:
             filters?.priority && filters.priority !== "ALL"
-              ? filters.priority
+              ? filters.priority === "CRITICAL"
+                ? "URGENT"
+                : filters.priority
               : undefined,
           customerId: params?.customerId,
           reason:
@@ -495,7 +519,11 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
 
         set({
           complaints,
-          complaintsMeta: mapPaginationMeta(result.meta, params?.page, params?.limit),
+          complaintsMeta: mapPaginationMeta(
+            result.meta,
+            params?.page,
+            params?.limit,
+          ),
           complaintsStats: result.stats ?? null,
           complaintsLoading: false,
           complaintsError: null,
@@ -843,7 +871,9 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
       set((state) => ({
         notes: [
           note,
-          ...state.notes.filter((existing) => existing.customerId !== customerId),
+          ...state.notes.filter(
+            (existing) => existing.customerId !== customerId,
+          ),
         ],
         customers: state.customers.map((customer) =>
           customer.id === customerId
@@ -876,7 +906,10 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
     deleteNote: async (noteId) => {
       const existing = get().notes.find((note) => note.id === noteId);
       if (!existing) return;
-      await customerExecutiveService.updateCustomerNote(existing.customerId, "");
+      await customerExecutiveService.updateCustomerNote(
+        existing.customerId,
+        "",
+      );
       set((state) => ({
         notes: state.notes.filter((note) => note.id !== noteId),
         customers: state.customers.map((customer) =>
@@ -908,7 +941,9 @@ export const useCustomerExecutiveStore = create<CustomerExecutiveStore>(
     },
 
     addComplaintNote: async (complaintId, content) => {
-      await customerExecutiveService.updateTicket(complaintId, { note: content });
+      await customerExecutiveService.updateTicket(complaintId, {
+        note: content,
+      });
       const complaint = get().complaints.find((c) => c.id === complaintId);
       if (!complaint) return;
       const note: CeNote = {

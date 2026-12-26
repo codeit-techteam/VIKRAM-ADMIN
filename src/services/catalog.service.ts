@@ -547,6 +547,12 @@ export const catalogService = {
     await api.delete(API_ENDPOINTS.CATEGORIES.BY_ID(id));
   },
 
+  reorderCategories: async (
+    items: Array<{ id: string; displayOrder: number }>,
+  ) => {
+    await api.patch(API_ENDPOINTS.CATEGORIES.REORDER, { items });
+  },
+
   toggleCategory: async (id: string) => {
     const { data } = await api.patch<ApiResponse<CatalogCategory>>(
       `${API_ENDPOINTS.CATEGORIES.BY_ID(id)}/toggle`,

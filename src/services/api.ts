@@ -69,6 +69,23 @@ api.interceptors.response.use(
       _retry?: boolean;
     };
 
+    const status = error.response?.status;
+    const method = originalRequest?.method?.toUpperCase();
+    const gatewayRetry = originalRequest as InternalAxiosRequestConfig & {
+      _retry?: boolean;
+      _gatewayRetry?: boolean;
+    };
+    if (
+      originalRequest &&
+      method === "GET" &&
+      (status === 502 || status === 503 || status === 504) &&
+      !gatewayRetry._gatewayRetry
+    ) {
+      gatewayRetry._gatewayRetry = true;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return api(originalRequest);
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       // Never run refresh-token flow for login/auth endpoints
       if (isAuthRequest(originalRequest.url)) {
@@ -149,6 +166,10 @@ export const getApiErrorMessage = (
   fallback = "An unexpected error occurred",
 ): string => {
   if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status === 502 || status === 503 || status === 504) {
+      return "The server is temporarily unavailable. Please retry.";
+    }
     const payload = error.response?.data as
       | { message?: string | string[]; errors?: Record<string, string[]> }
       | undefined;

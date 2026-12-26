@@ -19,7 +19,9 @@ import {
   deleteCategory,
   getCategories,
   getCategoryStats,
+  reorderCategories,
 } from "@/features/cms/services/category.mock-api";
+import { notify } from "@/utils/notify";
 import type {
   Category,
   CategoryStats,
@@ -42,6 +44,7 @@ export function CategoriesPageContent() {
     null,
   );
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isReordering, setIsReordering] = useState(false);
 
   const refresh = useCallback(async () => {
     setIsLoading(true);
@@ -90,11 +93,42 @@ export function CategoriesPageContent() {
     await refresh();
   };
 
+  const handleReorder = async (nextFiltered: Category[]) => {
+    const queue = [...nextFiltered];
+    const filteredIds = new Set(nextFiltered.map((category) => category.id));
+    const next = categories.map((category) => {
+      if (!filteredIds.has(category.id)) return category;
+      return queue.shift() ?? category;
+    });
+    const sequenced = next.map((category, index) => ({
+      ...category,
+      displayOrder: index + 1,
+    }));
+
+    const previous = categories;
+    setCategories(sequenced);
+    setIsReordering(true);
+    try {
+      await reorderCategories(sequenced);
+      notify.success(
+        "Category order updated",
+        "Customer app will show this order.",
+      );
+    } catch (error) {
+      setCategories(previous);
+      notify.error(
+        error instanceof Error ? error.message : "Failed to reorder categories",
+      );
+    } finally {
+      setIsReordering(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Categories Management"
-        subtitle="Organize and prioritize your construction supply hierarchy."
+        subtitle="Drag rows to set the order shown in the customer app."
         breadcrumbs={getNavBreadcrumbsFromPath("/customer-app-cms/categories")}
         actions={
           <Link
@@ -166,7 +200,11 @@ export function CategoriesPageContent() {
         <div className="mt-6">
           <CategoryTable
             categories={filteredCategories}
+            isReordering={isReordering}
             onDelete={setCategoryToDelete}
+            onReorder={(next) => {
+              void handleReorder(next);
+            }}
           />
         </div>
 

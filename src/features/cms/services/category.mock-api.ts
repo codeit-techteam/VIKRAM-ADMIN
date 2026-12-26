@@ -54,7 +54,27 @@ export function computeCategoryStats(categories: Category[]): CategoryStats {
 
 export async function getCategories(): Promise<Category[]> {
   const rows = await catalogService.listCategories();
-  return rows.map(mapCategory);
+  return rows
+    .map(mapCategory)
+    .sort(
+      (a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name),
+    );
+}
+
+export async function reorderCategories(categories: Category[]): Promise<void> {
+  const items = categories.map((category, index) => ({
+    id: category.id,
+    displayOrder: index + 1,
+  }));
+  try {
+    await catalogService.reorderCategories(items);
+  } catch {
+    for (const item of items) {
+      await catalogService.updateCategory(item.id, {
+        displayOrder: item.displayOrder,
+      });
+    }
+  }
 }
 
 export async function getCategoryById(id: string): Promise<Category | null> {

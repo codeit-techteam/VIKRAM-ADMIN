@@ -22,10 +22,7 @@ import {
 } from "@/features/customer-executive/utils/map-backend-order";
 
 export type SupportTicketReason =
-  | "LATE_DELIVERY"
-  | "WRONG_PRODUCT"
-  | "DAMAGED_MATERIAL"
-  | "OTHER";
+  "LATE_DELIVERY" | "WRONG_PRODUCT" | "DAMAGED_MATERIAL" | "OTHER";
 
 export type ApiPaginationMeta = {
   page: number;
@@ -94,11 +91,13 @@ function formatAddress(address?: ApiAddress | null): string {
 }
 
 export function mapApiCustomer(raw: Record<string, unknown>): CeCustomer {
-  const profile = (raw.profile as Record<string, unknown> | null | undefined) ?? {};
+  const profile =
+    (raw.profile as Record<string, unknown> | null | undefined) ?? {};
   const role = (raw.role as Record<string, unknown> | null | undefined) ?? {};
   const defaultAddress =
     (raw.defaultAddress as ApiAddress | null | undefined) ??
-    ((raw.addresses as ApiAddress[] | undefined)?.[0] ?? null);
+    (raw.addresses as ApiAddress[] | undefined)?.[0] ??
+    null;
 
   const name =
     (raw.fullName as string | null | undefined) ??
@@ -113,7 +112,7 @@ export function mapApiCustomer(raw: Record<string, unknown>): CeCustomer {
   const lastOrder =
     (raw.lastOrderAt as string | undefined) ??
     (raw.lastOrderDate as string | undefined) ??
-    ((raw.orders as Array<{ createdAt?: string }> | undefined)?.[0]?.createdAt);
+    (raw.orders as Array<{ createdAt?: string }> | undefined)?.[0]?.createdAt;
 
   const assignedHub =
     (raw.assignedHub as { id?: string; name?: string } | undefined) ?? null;
@@ -149,9 +148,7 @@ export function mapApiCustomer(raw: Record<string, unknown>): CeCustomer {
         (raw.assignedExecutive as { id?: string } | undefined)?.id ??
         "",
     ),
-    assignedHubId: String(
-      raw.assignedHubId ?? assignedHub?.id ?? "",
-    ),
+    assignedHubId: String(raw.assignedHubId ?? assignedHub?.id ?? ""),
     assignedHubName:
       (raw.assignedHubName as string | undefined) ?? assignedHub?.name,
     creditLimit: toNumber(raw.creditLimit ?? profile.creditLimit),
@@ -180,13 +177,20 @@ export function mapApiProduct(product: CatalogProduct): CeProduct {
       id: variant.id,
       label:
         variant.label ||
-        [variant.value, variant.size != null ? `${variant.size}${variant.sizeUnit ?? ""}` : null]
+        [
+          variant.value,
+          variant.size != null
+            ? `${variant.size}${variant.sizeUnit ?? ""}`
+            : null,
+        ]
           .filter(Boolean)
           .join(" ") ||
         "Default",
       sku: variant.sku ?? product.sku ?? product.id.slice(0, 8).toUpperCase(),
       unit: variant.displayUnit ?? variant.unit ?? product.unit ?? "Unit",
-      unitPrice: toNumber(variant.price ?? variant.sellingPrice ?? product.retailPrice ?? 0),
+      unitPrice: toNumber(
+        variant.price ?? variant.sellingPrice ?? product.retailPrice ?? 0,
+      ),
       inStock: variant.inStock !== false && toNumber(variant.stock) !== 0,
     }));
 
@@ -270,10 +274,10 @@ export function mapApiPayment(raw: Record<string, unknown>): CePayment {
         new Date(Date.now() + 7 * 86400000),
     ),
     linkStatus: mapLinkStatus(latestLink?.status as string | undefined),
-    linkSentAt: latestLink?.sentAt
-      ? toIso(latestLink.sentAt)
-      : undefined,
-    reminderCount: toNumber(latestLink?.reminderCount ?? raw.reminderCount ?? 0),
+    linkSentAt: latestLink?.sentAt ? toIso(latestLink.sentAt) : undefined,
+    reminderCount: toNumber(
+      latestLink?.reminderCount ?? raw.reminderCount ?? 0,
+    ),
     paymentLink: latestLink?.paymentUrl as string | undefined,
     createdAt: toIso(raw.createdAt),
   };
@@ -303,6 +307,7 @@ function mapTicketPriority(priority?: string | null): ComplaintPriority {
     case "HIGH":
       return "HIGH";
     case "CRITICAL":
+    case "URGENT":
       return "CRITICAL";
     default:
       return "MEDIUM";
@@ -366,13 +371,16 @@ export function mapApiComplaint(raw: Record<string, unknown>): CeComplaint {
         raw.company ??
         "",
     ),
-    orderId: (raw.orderId as string | undefined) ?? (order.id as string | undefined),
+    orderId:
+      (raw.orderId as string | undefined) ?? (order.id as string | undefined),
     orderNumber: order.orderNumber as string | undefined,
     issue: String(raw.description ?? raw.subject ?? ""),
     issueType: mapReasonToIssueType(raw.reason as string | undefined),
     priority: mapTicketPriority(raw.priority as string | undefined),
     status: mapTicketStatus(raw.status as string | undefined),
-    assignedExecutiveId: String(raw.assignedToId ?? raw.assignedExecutiveId ?? ""),
+    assignedExecutiveId: String(
+      raw.assignedToId ?? raw.assignedExecutiveId ?? "",
+    ),
     createdAt: toIso(raw.createdAt),
     resolvedAt: raw.resolvedAt ? toIso(raw.resolvedAt) : undefined,
     internalNotes: notes.map((note, index) => {
@@ -427,7 +435,9 @@ export function mapApiActivity(raw: Record<string, unknown>): CeActivity {
   };
 }
 
-export function mapApiDashboardStats(raw: Record<string, unknown>): CeDashboardStats {
+export function mapApiDashboardStats(
+  raw: Record<string, unknown>,
+): CeDashboardStats {
   return {
     assignedCustomers: toNumber(raw.assignedCustomers),
     openComplaints: toNumber(raw.openComplaints),
@@ -473,8 +483,6 @@ export function mapPaginationMeta(
   return { page, limit, total, totalPages };
 }
 
-export function mapPaymentMethodToApi(
-  method: string,
-): "CASH" | "MANUAL" {
+export function mapPaymentMethodToApi(method: string): "CASH" | "MANUAL" {
   return method === "CASH" ? "CASH" : "MANUAL";
 }

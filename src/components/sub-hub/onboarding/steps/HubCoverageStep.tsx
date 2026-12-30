@@ -110,7 +110,12 @@ export function HubCoverageStep() {
               <div>
                 <p className="text-xs text-gray-500">Estimated Customers</p>
                 <p className="text-2xl font-bold text-[#1A1A1A]">
-                  {estimatedCustomers?.toLocaleString("en-IN")}
+                  {estimatedCustomers
+                    ? estimatedCustomers.toLocaleString("en-IN")
+                    : "Unavailable"}
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Live customer counts are calculated after the hub is created.
                 </p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
                   <div

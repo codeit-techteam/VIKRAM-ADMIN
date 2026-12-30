@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Clock, Rocket } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
@@ -36,10 +35,23 @@ import {
   resolveCoords,
 } from "@/services/hubs.service";
 import { catalogService } from "@/services/catalog.service";
+import { getApiErrorMessage } from "@/services/api";
 import { useHubDraftStore } from "@/store/hub-draft-store";
 import type { CreateHubResult } from "@/types/hub-onboarding.types";
 import { notify } from "@/utils/notify";
+import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
+
+const HUB_CREATE_IDEMPOTENCY_KEY = "bq-hub-create-idempotency-key";
+
+function getOrCreateIdempotencyKey() {
+  if (typeof window === "undefined") return crypto.randomUUID();
+  const existing = window.localStorage.getItem(HUB_CREATE_IDEMPOTENCY_KEY);
+  if (existing) return existing;
+  const next = crypto.randomUUID();
+  window.localStorage.setItem(HUB_CREATE_IDEMPOTENCY_KEY, next);
+  return next;
+}
 
 const TOTAL_STEPS = HUB_WIZARD_STEPS.length;
 
@@ -63,7 +75,6 @@ function formatSavedAt(timestamp: string | null) {
 }
 
 export function HubOnboardingWizard() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const draft = useHubDraftStore((s) => s.draft);
   const lastSavedAt = useHubDraftStore((s) => s.lastSavedAt);
@@ -82,6 +93,8 @@ export function HubOnboardingWizard() {
   const [successOpen, setSuccessOpen] = useState(false);
   const [createdHub, setCreatedHub] = useState<CreateHubResult | null>(null);
   const [existingCodes, setExistingCodes] = useState<string[]>([]);
+  const [createStatus, setCreateStatus] = useState<string | null>(null);
+  const [idempotencyKey] = useState(getOrCreateIdempotencyKey);
 
   const methods = useForm<HubFormSchema>({
     resolver: zodResolver(hubFormSchema),
@@ -341,36 +354,119 @@ export function HubOnboardingWizard() {
     goToStep(Math.max(currentStep - 1, 1));
   };
 
+  const finishCreate = async (
+    provisioned: Awaited<ReturnType<typeof hubsService.provision>>,
+  ) => {
+    const result = mapProvisionToCreateResult(provisioned);
+    setCreatedHub(result);
+    setSuccessOpen(true);
+    resetDraft([...existingCodes, provisioned.hub.code]);
+    setExistingCodes((prev) => [...prev, provisioned.hub.code]);
+    window.localStorage.removeItem(HUB_CREATE_IDEMPOTENCY_KEY);
+    const { useSelectedHubStore } = await import("@/store/selected-hub-store");
+    useSelectedHubStore
+      .getState()
+      .setSelectedHub(provisioned.hub.id, provisioned.hub.name);
+    await queryClient.invalidateQueries({ queryKey: ["admin-hubs"] });
+    notify.success(
+      "Hub setup completed.",
+      `${result.hubName} is live. Manager login: ${result.managerUsername}`,
+    );
+  };
+
+  const recoverTimedOutCreate = async (hubCode: string) => {
+    setCreateStatus(
+      "Hub creation is taking longer than expected. We are checking its status. Please do not submit again.",
+    );
+    notify.info(
+      "Checking hub status",
+      "Hub creation is taking longer than expected. We are checking its status. Please do not submit again.",
+    );
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      try {
+        const listed = await hubsService.list({
+          page: 1,
+          limit: 20,
+          search: hubCode,
+        });
+        const match = listed.data.find(
+          (hub) => hub.code.toUpperCase() === hubCode.toUpperCase(),
+        );
+        if (match) {
+          await finishCreate({
+            hub: match,
+            manager: {
+              id: match.manager?.id ?? "",
+              fullName: match.manager?.fullName ?? "",
+              employeeId: match.manager?.employeeId ?? "",
+              email: match.manager?.email ?? null,
+              phone: match.manager?.phone ?? null,
+              role: "HUB_MANAGER",
+              temporaryPassword: "",
+            },
+            credentials: {
+              username: match.manager?.employeeId ?? "",
+              password: "",
+            },
+            inventoryCount: 0,
+            driverCount: match.driverCount ?? 0,
+            vehicleCount: match.vehicleCount ?? 0,
+          });
+          return true;
+        }
+      } catch {
+        /* keep polling */
+      }
+    }
+    return false;
+  };
+
   const onCreateHub = async (data: HubFormSchema) => {
+    if (isPublishing) return;
     setIsPublishing(true);
+    setCreateStatus("Creating hub...");
     try {
-      const provisioned = await hubsService.provision(data);
-      const result = mapProvisionToCreateResult(provisioned);
-      setCreatedHub(result);
-      setSuccessOpen(true);
-      resetDraft([...existingCodes, provisioned.hub.code]);
-      setExistingCodes((prev) => [...prev, provisioned.hub.code]);
-      const { useSelectedHubStore } = await import(
-        "@/store/selected-hub-store"
-      );
-      useSelectedHubStore
-        .getState()
-        .setSelectedHub(provisioned.hub.id, provisioned.hub.name);
-      await queryClient.invalidateQueries({ queryKey: ["admin-hubs"] });
-      notify.success(
-        "Hub created successfully.",
-        `${result.hubName} is live. Manager login: ${result.managerUsername}`,
-      );
+      const provisioned = await hubsService.provision(data, idempotencyKey);
+      setCreateStatus("Hub setup completed.");
+      await finishCreate(provisioned);
     } catch (error) {
-      const message =
-        (error as { response?: { data?: { message?: string } } })?.response
-          ?.data?.message ||
-        (error instanceof Error
-          ? error.message
-          : "Please review and try again.");
-      notify.error("Unable to create hub", message);
+      const status = axios.isAxiosError(error)
+        ? error.response?.status
+        : undefined;
+      const timedOut =
+        status === 502 ||
+        status === 503 ||
+        status === 504 ||
+        (axios.isAxiosError(error) && error.code === "ECONNABORTED");
+
+      if (timedOut) {
+        const recovered = await recoverTimedOutCreate(
+          data.basic.hubCode.trim().toUpperCase(),
+        );
+        if (recovered) return;
+        notify.error(
+          "Unable to create hub",
+          "Hub creation is taking longer than expected. We are checking its status. Please do not submit again.",
+        );
+        return;
+      }
+
+      const payloadMessage =
+        axios.isAxiosError(error) &&
+        typeof error.response?.data === "object" &&
+        error.response?.data &&
+        "message" in error.response.data
+          ? String((error.response.data as { message?: string }).message ?? "")
+          : "";
+      notify.error(
+        "Hub setup failed",
+        payloadMessage ||
+          getApiErrorMessage(error, "Please review and try again."),
+      );
     } finally {
       setIsPublishing(false);
+      setCreateStatus(null);
     }
   };
 
@@ -506,7 +602,9 @@ export function HubOnboardingWizard() {
                 disabled={isPublishing}
               >
                 <Rocket className="size-4" />
-                {isPublishing ? "Creating..." : "Create Hub"}
+                {isPublishing
+                  ? createStatus || "Creating hub..."
+                  : "Create Hub"}
               </Button>
             )}
           </div>

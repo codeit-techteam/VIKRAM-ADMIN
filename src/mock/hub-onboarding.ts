@@ -268,10 +268,10 @@ export function createEmptyHubDraft(existingCodes: string[] = []): HubDraft {
     manager: {
       mode: "create",
       existingManagerId: "",
-      fullName: DEFAULT_HUB_MANAGER.fullName,
-      employeeId: DEFAULT_HUB_MANAGER.employeeId,
-      phone: DEFAULT_HUB_MANAGER.phone,
-      email: DEFAULT_HUB_MANAGER.email,
+      fullName: "",
+      employeeId: "",
+      phone: "",
+      email: "",
       permissions: [
         "orders",
         "inventory",
@@ -281,44 +281,14 @@ export function createEmptyHubDraft(existingCodes: string[] = []): HubDraft {
         "payments",
         "requisitions",
       ],
-      credentialsGenerated: true,
-      generatedUsername: DEFAULT_HUB_MANAGER.username,
-      generatedPassword: DEFAULT_HUB_MANAGER.password,
+      credentialsGenerated: false,
+      generatedUsername: "",
+      generatedPassword: "",
       sendWhatsAppWelcome: true,
     },
     fleet: {
-      drivers: [
-        {
-          id: "drv-draft-1",
-          name: "Rajesh Kumar",
-          phone: "9876543211",
-          licenseNo: "WB12AB1234",
-          vehicleType: "Bike",
-          avatarInitials: "RK",
-        },
-        {
-          id: "drv-draft-2",
-          name: "Sanjay Singh",
-          phone: "9876543212",
-          licenseNo: "WB20XY9988",
-          vehicleType: "Pickup",
-          avatarInitials: "SS",
-        },
-      ],
-      vehicles: [
-        {
-          id: "veh-draft-1",
-          vehicleType: "Bike",
-          regNumber: "WB12AB1234",
-          status: "active",
-        },
-        {
-          id: "veh-draft-2",
-          vehicleType: "Pickup",
-          regNumber: "WB20XY9988",
-          status: "active",
-        },
-      ],
+      drivers: [],
+      vehicles: [],
       deliverySlots: ["morning", "evening"],
     },
     coverage: {
@@ -331,7 +301,7 @@ export function createEmptyHubDraft(existingCodes: string[] = []): HubDraft {
         { x: 78, y: 68 },
         { x: 35, y: 75 },
       ],
-      estimatedCustomers: 14280,
+      estimatedCustomers: 0,
       nearbyHubs: 0,
       nearbyHubLabel: "—",
       conflictPercent: 0,
@@ -353,7 +323,7 @@ export function estimateHouseholdReach(radiusKm: number): string {
 export function computeCoverageMetrics(radiusKm: number) {
   const scale = radiusKm / 12.5;
   return {
-    estimatedCustomers: Math.round(14_280 * scale),
+    estimatedCustomers: 0,
     conflictPercent: 0,
     avgTransitMins: Math.round(22 * Math.max(0.7, scale * 0.85)),
     peakDelayMins: Math.round(14 * Math.max(0.6, scale * 0.9)),

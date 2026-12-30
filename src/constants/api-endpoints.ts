@@ -164,6 +164,8 @@ export const API_ENDPOINTS = {
     BASE: "/admin/hubs",
     BY_ID: (id: string) => `/admin/hubs/${id}`,
     PROVISION: "/admin/hubs/provision",
+    PROVISION_STATUS: (operationId: string) =>
+      `/admin/hubs/provision/${operationId}`,
     SUMMARY: (id: string) => `/admin/hubs/${id}/summary`,
     INVENTORY: (id: string) => `/admin/hubs/${id}/inventory`,
     NETWORK_INVENTORY: "/admin/hubs/inventory",

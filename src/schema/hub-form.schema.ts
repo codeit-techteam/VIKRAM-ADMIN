@@ -209,7 +209,25 @@ export const STEP_SCHEMAS = {
     }
   }),
   3: hubFormSchema.pick({ manager: true }),
-  4: hubFormSchema.pick({ fleet: true }),
+  4: hubFormSchema.pick({ fleet: true }).superRefine((data, ctx) => {
+    const regs = data.fleet.vehicles.map((vehicle) =>
+      vehicle.regNumber.replace(/[^a-zA-Z0-9]/g, "").toUpperCase(),
+    );
+    if (regs.some((reg) => !reg || reg === "TEMPREG")) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Enter a valid unique registration for every vehicle",
+        path: ["fleet", "vehicles"],
+      });
+    }
+    if (new Set(regs).size !== regs.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vehicle registrations must be unique",
+        path: ["fleet", "vehicles"],
+      });
+    }
+  }),
   5: hubFormSchema.pick({ coverage: true }).superRefine((data, ctx) => {
     if (data.coverage.radiusKm < 1) {
       ctx.addIssue({

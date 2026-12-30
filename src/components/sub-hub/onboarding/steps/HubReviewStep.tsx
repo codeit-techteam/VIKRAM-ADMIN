@@ -111,7 +111,9 @@ export function HubReviewStep({ onEditStep }: HubReviewStepProps) {
       lines: [
         `${basic?.city || "Service Area"}`,
         `Radius: ${coverage?.radiusKm ?? 0}km`,
-        `${coverage?.estimatedCustomers?.toLocaleString("en-IN") ?? 0} Est. Customers`,
+        coverage?.estimatedCustomers
+          ? `${coverage.estimatedCustomers.toLocaleString("en-IN")} Est. Customers`
+          : "Customer estimate unavailable",
       ],
     },
   ];

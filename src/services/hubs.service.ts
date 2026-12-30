@@ -101,15 +101,29 @@ export interface ProvisionHubResponse {
     email: string | null;
     phone: string | null;
     role: string;
-    temporaryPassword: string;
+    temporaryPassword?: string;
   };
   credentials: {
     username: string;
-    password: string;
+    password?: string;
   };
   inventoryCount: number;
   driverCount: number;
   vehicleCount: number;
+  operationId?: string;
+  idempotencyKey?: string;
+  provisioningStatus?: string;
+  replayed?: boolean;
+}
+
+export interface ProvisionHubStatusResponse {
+  operationId: string;
+  idempotencyKey: string;
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+  hubId: string | null;
+  hubCode: string | null;
+  failureReason: string | null;
+  result: ProvisionHubResponse | null;
 }
 
 export interface CreateHubResultWithCredentials extends CreateHubResult {
@@ -191,6 +205,12 @@ export function mapHubDraftToProvisionPayload(draft: HubFormSchema) {
     draft.manager.generatedPassword?.trim() ||
     `${firstName.charAt(0).toUpperCase()}${firstName.slice(1).toLowerCase()}@123`;
 
+  const vehicleRegs = new Set(
+    draft.fleet.vehicles.map((vehicle) =>
+      vehicle.regNumber.replace(/[^a-zA-Z0-9]/g, "").toUpperCase(),
+    ),
+  );
+
   return {
     name: draft.basic.hubName.trim(),
     code: draft.basic.hubCode.trim().toUpperCase(),
@@ -229,12 +249,17 @@ export function mapHubDraftToProvisionPayload(draft: HubFormSchema) {
         ? { points: draft.coverage.polygonPoints }
         : undefined,
     },
-    drivers: draft.fleet.drivers.map((d) => ({
-      name: d.name,
-      phone: d.phone.replace(/\D/g, "").slice(-10) || d.phone,
-      vehicleType: mapVehicleType(d.vehicleType || "BIKE"),
-      vehicleNumber: d.licenseNo,
-    })),
+    drivers: draft.fleet.drivers.map((d) => {
+      const vehicleNumber = d.licenseNo.trim();
+      const compact = vehicleNumber.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+      return {
+        name: d.name,
+        phone: d.phone.replace(/\D/g, "").slice(-10) || d.phone,
+        vehicleType: mapVehicleType(d.vehicleType || "BIKE"),
+        vehicleNumber: vehicleRegs.has(compact) ? vehicleNumber : undefined,
+        licenseNumber: vehicleRegs.has(compact) ? undefined : vehicleNumber,
+      };
+    }),
     vehicles: draft.fleet.vehicles.map((v) => ({
       registration: v.regNumber,
       vehicleType: mapVehicleType(v.vehicleType),
@@ -475,11 +500,37 @@ export const hubsService = {
     return data.data;
   },
 
-  provision: async (draft: HubFormSchema): Promise<ProvisionHubResponse> => {
-    const payload = mapHubDraftToProvisionPayload(draft);
+  provision: async (
+    draft: HubFormSchema,
+    idempotencyKey: string,
+  ): Promise<ProvisionHubResponse> => {
+    const payload = {
+      ...mapHubDraftToProvisionPayload(draft),
+      idempotencyKey,
+      manager: {
+        ...mapHubDraftToProvisionPayload(draft).manager,
+        existingManagerId:
+          draft.manager.mode === "existing" && draft.manager.existingManagerId
+            ? draft.manager.existingManagerId
+            : undefined,
+      },
+    };
     const { data } = await api.post<ApiResponse<ProvisionHubResponse>>(
       API_ENDPOINTS.SUBHUB.PROVISION,
       payload,
+      {
+        timeout: 30000,
+        headers: { "Idempotency-Key": idempotencyKey },
+      },
+    );
+    return data.data;
+  },
+
+  getProvisionStatus: async (
+    operationId: string,
+  ): Promise<ProvisionHubStatusResponse> => {
+    const { data } = await api.get<ApiResponse<ProvisionHubStatusResponse>>(
+      API_ENDPOINTS.SUBHUB.PROVISION_STATUS(operationId),
     );
     return data.data;
   },
@@ -524,6 +575,6 @@ export function mapProvisionToCreateResult(
     hubCode: response.hub.code,
     hubName: response.hub.name,
     managerUsername: response.credentials.username,
-    managerPassword: response.credentials.password,
+    managerPassword: response.credentials.password ?? "",
   };
 }
